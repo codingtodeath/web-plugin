@@ -60,7 +60,21 @@ export type PetAction =
   | "switch_tab"
   | "note"
   | "file"
+  | "expression"
   | "observe";
+
+export type PetExpression =
+  | "neutral"
+  | "happy"
+  | "shy"
+  | "blink"
+  | "wink"
+  | "curious"
+  | "excited"
+  | "surprised"
+  | "sad"
+  | "sleepy"
+  | "determined";
 
 export interface PetStateMessage {
   type: "PET_STATE_CHANGED";

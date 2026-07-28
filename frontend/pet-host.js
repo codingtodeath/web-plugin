@@ -2,21 +2,34 @@
   root.SuperWebPetHost = factory(root.SuperWebPetState);
 })(typeof globalThis !== "undefined" ? globalThis : this, (PetState) => {
   const HOST_ID = "superweb-pet-host";
-  const WIDTH = 84;
-  const HEIGHT = 96;
+  const WIDTH = 118;
+  const HEIGHT = 70;
   const EDGE_GAP = 10;
   const DRAG_THRESHOLD = 5;
-  const STATE_FACES = {
-    idle: "˶ᵔ ᵕ ᵔ˶",
-    thinking: "• ᴗ •?",
-    planning: "◕ ᴗ ◕",
-    acting: "•̀ ᴗ •́",
-    compacting: "⊙ ︿ ⊙",
-    waiting_user: "◕ ᴗ ◕",
-    paused: "－ ᴗ －",
-    success: "≧ ▽ ≦",
-    error: "； ︿ ；",
-    sleeping: "－ ω －",
+  const EXPRESSIONS = new Set([
+    "neutral",
+    "happy",
+    "shy",
+    "blink",
+    "wink",
+    "curious",
+    "excited",
+    "surprised",
+    "sad",
+    "sleepy",
+    "determined",
+  ]);
+  const STATE_EXPRESSIONS = {
+    idle: "neutral",
+    thinking: "curious",
+    planning: "curious",
+    acting: "determined",
+    compacting: "blink",
+    waiting_user: "surprised",
+    paused: "sleepy",
+    success: "excited",
+    error: "sad",
+    sleeping: "sleepy",
   };
 
   function clamp(value, min, max) {
@@ -28,6 +41,11 @@
       side: value?.side === "left" ? "left" : "right",
       yRatio: clamp(Number(value?.yRatio) || 0.72, 0, 1),
     };
+  }
+
+  function normalizeExpression(value) {
+    const normalized = String(value || "").trim().toLowerCase();
+    return EXPRESSIONS.has(normalized) ? normalized : "neutral";
   }
 
   function viewportSize(zoom = 1) {
@@ -58,7 +76,7 @@
       "pointer-events: none",
       "contain: layout style",
       "opacity: 0",
-      "transition: opacity 160ms ease",
+      "transition: opacity 120ms ease",
     ].join(";");
     const shadow = host.attachShadow({ mode: "closed" });
 
@@ -74,63 +92,76 @@
     pet.className = "pet";
     pet.dataset.state = "idle";
     pet.dataset.action = "observe";
+    pet.dataset.expression = "neutral";
     pet.dataset.side = "right";
-    pet.title = "SuperWeb 小巡：点击打开助手，拖动调整位置";
+    pet.title = "SuperWeb 机器人：点击打开助手，拖动调整位置";
     pet.innerHTML = `
-      <div class="pet__bubble"><span class="pet__label">随时可以开始</span></div>
-      <svg class="pet__figure" viewBox="0 0 76 84" aria-hidden="true" focusable="false">
+      <div class="pet__caption"><span class="pet__label">随时可以开始</span></div>
+      <svg class="pet__figure" viewBox="0 0 112 58" aria-hidden="true" focusable="false">
         <defs>
-          <linearGradient id="superweb-pet-pearl" x1="15%" y1="8%" x2="84%" y2="92%">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity=".98" />
-            <stop offset="45%" stop-color="#e9fbff" stop-opacity=".94" />
-            <stop offset="100%" stop-color="#e9ddff" stop-opacity=".9" />
-          </linearGradient>
-          <linearGradient id="superweb-pet-edge" x1="8%" y1="12%" x2="92%" y2="88%">
-            <stop offset="0%" stop-color="#ffffff" />
-            <stop offset="36%" stop-color="#7ce8ff" />
-            <stop offset="72%" stop-color="#c7a7ff" />
-            <stop offset="100%" stop-color="#fff3a8" />
-          </linearGradient>
-          <radialGradient id="superweb-pet-shimmer" cx="35%" cy="22%" r="72%">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity=".9" />
-            <stop offset="48%" stop-color="#ffffff" stop-opacity=".18" />
-            <stop offset="100%" stop-color="#80ddff" stop-opacity="0" />
-          </radialGradient>
-          <filter id="superweb-pet-glow" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="2.4" result="blur" />
+          <filter id="superweb-pet-line-glow" x="-45%" y="-90%" width="190%" height="280%">
+            <feGaussianBlur stdDeviation="1.35" result="blur" />
+            <feFlood flood-color="#58ddff" flood-opacity=".62" result="color" />
+            <feComposite in="color" in2="blur" operator="in" result="glow" />
             <feMerge>
-              <feMergeNode in="blur" />
+              <feMergeNode in="glow" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
         </defs>
-        <ellipse class="pet__shadow" cx="38" cy="77" rx="19" ry="3.5" />
-        <path class="pet__orbit" d="M9 45 C5 28 18 11 37 10 C57 9 70 25 67 44 C65 60 53 70 37 70 C22 70 13 61 9 49" />
-        <circle class="pet__orbit-dot" cx="9" cy="47" r="2.2" />
-        <g class="pet__sparkles" filter="url(#superweb-pet-glow)">
-          <path class="pet__spark pet__spark--one" d="M62 12 L64 17 L69 19 L64 21 L62 26 L60 21 L55 19 L60 17 Z" />
-          <path class="pet__spark pet__spark--two" d="M13 18 L14.4 21.6 L18 23 L14.4 24.4 L13 28 L11.6 24.4 L8 23 L11.6 21.6 Z" />
-          <path class="pet__spark pet__spark--three" d="M65 53 L66 55.5 L68.5 56.5 L66 57.5 L65 60 L64 57.5 L61.5 56.5 L64 55.5 Z" />
-        </g>
-        <g class="pet__body">
-          <path class="pet__aura" d="M20 26 C22 16 30 11 38 11 C47 11 55 16 57 26 C63 31 65 40 62 49 C60 61 51 68 38 68 C25 68 16 61 14 49 C11 40 14 31 20 26 Z" />
-          <path class="pet__shell" d="M22 27 C23 18 30 14 38 14 C47 14 54 19 55 28 C61 34 61 43 58 51 C55 60 48 65 38 65 C28 65 20 60 17 51 C14 42 16 34 22 27 Z" />
-          <path class="pet__shimmer" d="M24 27 C28 19 36 17 44 19 C35 22 29 29 27 39 C24 49 29 57 35 62 C25 60 19 53 18 45 C17 37 19 31 24 27 Z" />
-          <circle class="pet__blush pet__blush--left" cx="25" cy="47" r="3.2" />
-          <circle class="pet__blush pet__blush--right" cx="51" cy="47" r="3.2" />
-          <text class="pet__face-text" x="38" y="43.5" text-anchor="middle" textLength="46" lengthAdjust="spacingAndGlyphs">˶ᵔ ᵕ ᵔ˶</text>
-          <path class="pet__signal" d="M35 15 C36 11 38 8 41 6 C41 10 40 13 38 16 Z" />
+        <g class="pet__face" filter="url(#superweb-pet-line-glow)">
+          <g class="pet__eyes">
+            <g class="pet__eye-cluster pet__eye-cluster--left">
+              <rect class="pet__eye pet__eye--normal" x="18" y="22" width="17" height="5" rx="2.5" />
+              <path class="pet__eye pet__eye--closed" d="M18 25 H35" />
+              <path class="pet__eye pet__eye--happy" d="M18 27 Q26.5 18.5 35 27" />
+              <path class="pet__eye pet__eye--determined" d="M18 22 L35 27" />
+            </g>
+            <g class="pet__eye-cluster pet__eye-cluster--right">
+              <rect class="pet__eye pet__eye--normal" x="77" y="22" width="17" height="5" rx="2.5" />
+              <path class="pet__eye pet__eye--closed" d="M77 25 H94" />
+              <path class="pet__eye pet__eye--happy" d="M77 27 Q85.5 18.5 94 27" />
+              <path class="pet__eye pet__eye--determined" d="M77 27 L94 22" />
+            </g>
+          </g>
+          <g class="pet__mouths">
+            <path class="pet__mouth pet__mouth--neutral" d="M48 37 Q56 42 64 37" />
+            <path class="pet__mouth pet__mouth--happy" d="M45 36 Q56 48 67 36" />
+            <path class="pet__mouth pet__mouth--shy" d="M48 39 Q52 35 56 39 Q60 35 64 39" />
+            <path class="pet__mouth pet__mouth--small" d="M52 39 Q56 35 60 39 Q56 43 52 39 Z" />
+            <path class="pet__mouth pet__mouth--sad" d="M48 42 Q56 34 64 42" />
+            <path class="pet__mouth pet__mouth--flat" d="M50 39 H62" />
+          </g>
+          <g class="pet__blush">
+            <path d="M10 34 L15 31 M14 37 L19 34 M93 34 L98 31 M97 37 L102 34" />
+          </g>
+          <g class="pet__question">
+            <path d="M101 16 Q107 10 109 16 Q109 20 105 21 V24" />
+            <circle cx="105" cy="29" r="1.3" />
+          </g>
+          <g class="pet__excitement">
+            <path d="M8 18 L13 14 M99 14 L104 18 M7 24 H12 M100 24 H105" />
+          </g>
         </g>
       </svg>`;
     shadow.append(stylesheet, pet);
     document.documentElement.appendChild(host);
 
+    const face = pet.querySelector(".pet__face");
+    const eyes = pet.querySelector(".pet__eyes");
+    const leftEye = pet.querySelector(".pet__eye-cluster--left");
+    const label = pet.querySelector(".pet__label");
     let placement = normalizedPlacement(options.placement);
     let pageZoom = clamp(Number(options.pageZoom) || 1, 0.25, 5);
     let semanticState = { state: "idle", action: "observe", epoch: null, revision: 0 };
     let pointer = null;
-    let bubbleTimer = null;
+    let captionTimer = null;
     let transientTimer = null;
+    let expressionTimer = null;
+    let idleGestureTimer = null;
+    let idleGestureCount = 0;
+    let expressionLockUntil = 0;
+    let activeExpressionSource = "";
     const styleReadyTimer = setTimeout(revealHost, 800);
     let terminalHoldUntil = 0;
     let queuedState = null;
@@ -169,39 +200,178 @@
       }
     }
 
-    function showBubble(duration = 1800) {
-      clearTimeout(bubbleTimer);
-      pet.dataset.bubble = "true";
-      bubbleTimer = setTimeout(() => {
-        delete pet.dataset.bubble;
+    function showCaption(duration = 1600) {
+      clearTimeout(captionTimer);
+      pet.dataset.caption = "true";
+      captionTimer = setTimeout(() => {
+        delete pet.dataset.caption;
       }, duration);
+    }
+
+    function baseExpression() {
+      return STATE_EXPRESSIONS[PetState.normalizeState(semanticState.state)] || "neutral";
+    }
+
+    function applyExpression(expression) {
+      pet.dataset.expression = normalizeExpression(expression);
+    }
+
+    function cancelExpressionMotion() {
+      [face, eyes, leftEye].forEach((element) => {
+        element?.getAnimations?.()
+          .filter((animation) => animation.id?.startsWith("superweb-pet-expression"))
+          .forEach((animation) => animation.cancel());
+      });
+    }
+
+    function animatePart(element, frames, timing, suffix) {
+      if (
+        inactive
+        || matchMedia("(prefers-reduced-motion: reduce)").matches
+        || typeof element?.animate !== "function"
+      ) return null;
+      const animation = element.animate(frames, timing);
+      animation.id = `superweb-pet-expression-${suffix}`;
+      return animation;
+    }
+
+    function playExpressionMotion(expression, duration) {
+      cancelExpressionMotion();
+      if (expression === "blink") {
+        animatePart(eyes, [
+          { transform: "scaleY(1)", offset: 0 },
+          { transform: "scaleY(.72)", offset: .18 },
+          { transform: "scaleY(.08)", offset: .42 },
+          { transform: "scaleY(.08)", offset: .58 },
+          { transform: "scaleY(.66)", offset: .82 },
+          { transform: "scaleY(1)", offset: 1 },
+        ], { duration: Math.min(duration, 240), easing: "linear" }, "blink");
+        return;
+      }
+      if (expression === "wink") {
+        animatePart(leftEye, [
+          { transform: "scaleY(1) translateY(0)", offset: 0 },
+          { transform: "scaleY(.55) translateY(1px)", offset: .14 },
+          { transform: "scaleY(.08) translateY(2px)", offset: .34 },
+          { transform: "scaleY(.08) translateY(2px)", offset: .62 },
+          { transform: "scaleY(.55) translateY(1px)", offset: .84 },
+          { transform: "scaleY(1) translateY(0)", offset: 1 },
+        ], { duration: Math.min(duration, 620), easing: "linear" }, "wink-eye");
+        animatePart(face, [
+          { transform: "rotate(0deg) translateY(0)" },
+          { transform: "rotate(-2deg) translateY(-1px)", offset: .32 },
+          { transform: "rotate(-2deg) translateY(-1px)", offset: .64 },
+          { transform: "rotate(0deg) translateY(0)" },
+        ], { duration: Math.min(duration, 620), easing: "ease-in-out" }, "wink-face");
+        return;
+      }
+      if (expression === "shy") {
+        animatePart(face, [
+          { transform: "translate3d(0,0,0)" },
+          { transform: "translate3d(-1px,1px,0)", offset: .18 },
+          { transform: "translate3d(1px,1.5px,0)", offset: .36 },
+          { transform: "translate3d(-.6px,1px,0)", offset: .54 },
+          { transform: "translate3d(.5px,.5px,0)", offset: .72 },
+          { transform: "translate3d(0,0,0)" },
+        ], { duration: Math.min(duration, 980), easing: "ease-in-out" }, "shy");
+        return;
+      }
+      if (["happy", "excited"].includes(expression)) {
+        animatePart(face, [
+          { transform: "translateY(0) scale(1)", offset: 0 },
+          { transform: "translateY(-1px) scale(1.02,.98)", offset: .16 },
+          { transform: "translateY(-4px) scale(.98,1.04)", offset: .34 },
+          { transform: "translateY(-1px) scale(1.02,.98)", offset: .52 },
+          { transform: "translateY(-3px) scale(.99,1.02)", offset: .68 },
+          { transform: "translateY(0) scale(1)", offset: 1 },
+        ], { duration: Math.min(duration, 920), easing: "cubic-bezier(.2,.8,.25,1)" }, "happy");
+        return;
+      }
+      animatePart(face, [
+        { transform: "translateY(0)", offset: 0 },
+        { transform: "translateY(-1.5px)", offset: .38 },
+        { transform: "translateY(-1.5px)", offset: .62 },
+        { transform: "translateY(0)", offset: 1 },
+      ], { duration: Math.min(duration, 720), easing: "ease-in-out" }, "soft");
+    }
+
+    function scheduleIdleGesture() {
+      clearTimeout(idleGestureTimer);
+      if (destroyed || inactive || semanticState.state !== "idle" || Date.now() < expressionLockUntil) return;
+      const delay = 2600 + Math.round(Math.random() * 2800);
+      idleGestureTimer = setTimeout(() => {
+        if (destroyed || inactive || semanticState.state !== "idle") return;
+        idleGestureCount += 1;
+        const specials = ["wink", "shy", "curious", "happy"];
+        const expression = idleGestureCount % 4 === 0
+          ? specials[Math.floor(Math.random() * specials.length)]
+          : "blink";
+        const duration = expression === "blink" ? 220 : 900 + Math.round(Math.random() * 420);
+        playExpression(expression, { duration, source: "idle" });
+      }, delay);
+    }
+
+    function playExpression(expression, settings = {}) {
+      const normalized = normalizeExpression(expression);
+      const duration = clamp(Number(settings.duration) || 1200, 180, 5000);
+      clearTimeout(expressionTimer);
+      clearTimeout(idleGestureTimer);
+      activeExpressionSource = String(settings.source || "interaction");
+      expressionLockUntil = Date.now() + duration;
+      if (settings.label) label.textContent = String(settings.label).slice(0, 40);
+      applyExpression(normalized);
+      playExpressionMotion(normalized, duration);
+      if (settings.announce !== false) showCaption(Math.min(duration + 500, 2600));
+      expressionTimer = setTimeout(() => {
+        expressionLockUntil = 0;
+        activeExpressionSource = "";
+        cancelExpressionMotion();
+        label.textContent = PetState.stateLabel(
+          semanticState.state,
+          semanticState.action,
+          semanticState.message,
+        );
+        applyExpression(baseExpression());
+        scheduleIdleGesture();
+      }, duration);
+      return true;
+    }
+
+    function clearExpressionOverride() {
+      clearTimeout(expressionTimer);
+      expressionLockUntil = 0;
+      activeExpressionSource = "";
+      cancelExpressionMotion();
+      applyExpression(baseExpression());
     }
 
     function playTransition(state) {
       if (inactive || matchMedia("(prefers-reduced-motion: reduce)").matches || typeof pet.animate !== "function") return;
       pet.getAnimations().filter((animation) => animation.id === "superweb-pet-transition").forEach((animation) => animation.cancel());
       let frames = [
-        { transform: "scale(.96)", offset: 0 },
-        { transform: "scale(1.035)", offset: 0.5 },
+        { transform: "scale(.98)", offset: 0 },
+        { transform: "scale(1.025)", offset: .48 },
         { transform: "scale(1)", offset: 1 },
       ];
-      let duration = 240;
+      let duration = 220;
       if (state === "success") {
         frames = [
-          { transform: "translateY(0) rotate(0deg)" },
-          { transform: "translateY(-8px) rotate(-3deg)", offset: 0.42 },
-          { transform: "translateY(0) rotate(0deg)" },
+          { transform: "translateY(0)" },
+          { transform: "translateY(-5px)", offset: .38 },
+          { transform: "translateY(0)", offset: .72 },
+          { transform: "translateY(-2px)", offset: .86 },
+          { transform: "translateY(0)" },
         ];
-        duration = 520;
+        duration = 560;
       } else if (state === "error") {
         frames = [
           { transform: "translateX(0)" },
-          { transform: "translateX(-4px)" },
-          { transform: "translateX(4px)" },
-          { transform: "translateX(-2px)" },
+          { transform: "translateX(-3px)" },
+          { transform: "translateX(3px)" },
+          { transform: "translateX(-1px)" },
           { transform: "translateX(0)" },
         ];
-        duration = 360;
+        duration = 340;
       }
       const animation = pet.animate(frames, { duration, easing: "ease-out" });
       animation.id = "superweb-pet-transition";
@@ -214,9 +384,14 @@
       pet.dataset.state = state;
       pet.dataset.action = action;
       pet.querySelector(".pet__label").textContent = PetState.stateLabel(state, action, next?.message);
-      pet.querySelector(".pet__face-text").textContent = STATE_FACES[state] || STATE_FACES.idle;
+      if (["error", "waiting_user", "paused", "success", "sleeping"].includes(state)) {
+        clearExpressionOverride();
+      } else if (Date.now() >= expressionLockUntil) {
+        applyExpression(STATE_EXPRESSIONS[state] || "neutral");
+      }
       if (changed) playTransition(state);
-      if (announce && changed) showBubble(["error", "waiting_user", "paused"].includes(state) ? 4200 : 1900);
+      if (announce && changed) showCaption(["error", "waiting_user", "paused"].includes(state) ? 4200 : 1700);
+      scheduleIdleGesture();
     }
 
     function setState(next = {}) {
@@ -259,6 +434,8 @@
     function setInactive(value) {
       inactive = Boolean(value);
       host.dataset.inactive = String(inactive);
+      if (inactive) clearTimeout(idleGestureTimer);
+      else scheduleIdleGesture();
     }
 
     function setCaptureVisible(visible) {
@@ -325,12 +502,19 @@
         });
         applyPlacement({ animate: true });
         options.onPlacementChange?.(placement);
-        showBubble(1200);
+        showCaption(1100);
       } else {
+        playExpression("wink", { duration: 560, source: "interaction", announce: false });
         options.onActivate?.();
       }
       event.preventDefault();
       event.stopPropagation();
+    }
+
+    function onPointerEnter() {
+      if (!pointer && semanticState.state === "idle" && activeExpressionSource !== "agent") {
+        playExpression("curious", { duration: 760, source: "interaction", announce: false });
+      }
     }
 
     function onViewportChange() {
@@ -339,13 +523,16 @@
 
     function destroy() {
       destroyed = true;
-      clearTimeout(bubbleTimer);
+      clearTimeout(captionTimer);
       clearTimeout(transientTimer);
+      clearTimeout(expressionTimer);
+      clearTimeout(idleGestureTimer);
       clearTimeout(styleReadyTimer);
       window.removeEventListener("resize", onViewportChange);
       window.visualViewport?.removeEventListener("resize", onViewportChange);
       host.getAnimations?.().forEach((animation) => animation.cancel());
       pet.getAnimations?.().forEach((animation) => animation.cancel());
+      cancelExpressionMotion();
       host.remove();
     }
 
@@ -353,6 +540,7 @@
     pet.addEventListener("pointermove", onPointerMove);
     pet.addEventListener("pointerup", onPointerUp);
     pet.addEventListener("pointercancel", onPointerUp);
+    pet.addEventListener("pointerenter", onPointerEnter);
     window.addEventListener("resize", onViewportChange);
     window.visualViewport?.addEventListener("resize", onViewportChange);
 
@@ -363,7 +551,8 @@
       setInputPassthrough,
       setPlacement,
       setPageZoom,
-      showBubble,
+      playExpression,
+      showBubble: showCaption,
       destroy,
       host,
     };
@@ -374,5 +563,5 @@
     return controller;
   }
 
-  return { HOST_ID, mount, normalizedPlacement };
+  return { HOST_ID, EXPRESSIONS, mount, normalizedPlacement, normalizeExpression };
 });

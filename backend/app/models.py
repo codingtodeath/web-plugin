@@ -85,6 +85,7 @@ class AgentRequest(BaseModel):
 class BrowserAction(BaseModel):
     name: Literal[
         "click", "type", "scroll", "go_back", "switch_tab",
+        "pet_expression",
         "note_write", "note_delete",
         "file_create", "file_update", "file_delete",
     ]
@@ -99,6 +100,11 @@ class BrowserAction(BaseModel):
     path: str | None = Field(default=None, max_length=1_000)
     file_id: str | None = Field(default=None, max_length=100)
     file_mode: Literal["overwrite", "append"] | None = None
+    expression: Literal[
+        "neutral", "happy", "shy", "blink", "wink", "curious",
+        "excited", "surprised", "sad", "sleepy", "determined",
+    ] | None = None
+    duration_ms: int | None = Field(default=None, ge=180, le=5_000)
 
     @model_validator(mode="after")
     def validate_action_arguments(self) -> "BrowserAction":
@@ -110,6 +116,8 @@ class BrowserAction(BaseModel):
             raise ValueError("scroll action requires direction")
         if self.name == "switch_tab" and self.tab_id is None:
             raise ValueError("switch_tab action requires tab_id")
+        if self.name == "pet_expression" and self.expression is None:
+            raise ValueError("pet_expression action requires expression")
         if self.name in {"note_write", "note_delete"} and not self.key:
             raise ValueError(f"{self.name} action requires key")
         if self.name == "note_write" and not self.content:

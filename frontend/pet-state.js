@@ -24,6 +24,7 @@
     "switch_tab",
     "note",
     "file",
+    "expression",
     "observe",
   ]);
 
@@ -55,6 +56,7 @@
     file_create: "file",
     file_update: "file",
     file_delete: "file",
+    pet_expression: "expression",
   };
 
   const LABELS = {
@@ -77,6 +79,7 @@
     switch_tab: "正在切换标签页",
     note: "正在记录",
     file: "正在整理文件",
+    expression: "正在回应你",
     observe: "正在观察页面",
   };
 

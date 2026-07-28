@@ -48,6 +48,10 @@ const CLIENT_LOG_RETRY_DELAY_MS = 15_000;
 const WORKSPACE_ACTION_NAMES = new Set([
   "note_write", "note_delete", "file_create", "file_update", "file_delete",
 ]);
+const PET_EXPRESSIONS = new Set([
+  "neutral", "happy", "shy", "blink", "wink", "curious",
+  "excited", "surprised", "sad", "sleepy", "determined",
+]);
 let uiStateQueue = Promise.resolve();
 let clientLogQueue = Promise.resolve();
 let clientLogRetryAfter = 0;
@@ -621,6 +625,10 @@ function isWorkspaceAction(action) {
   return WORKSPACE_ACTION_NAMES.has(action?.name);
 }
 
+function isPetExpressionAction(action) {
+  return action?.name === "pet_expression";
+}
+
 function workspacePayload(workspace) {
   return {
     task_notes: Array.isArray(workspace?.notes) ? workspace.notes : [],
@@ -700,6 +708,39 @@ async function executeWorkspaceAction(sessionPath, action, settings) {
       output_directory: String(settings?.outputDirectory || "").trim() || null,
     }),
   });
+}
+
+async function executePetExpressionAction(windowId, action, tabId = null) {
+  let resolvedWindowId = Number(windowId);
+  if (!Number.isInteger(resolvedWindowId) && Number.isInteger(Number(tabId))) {
+    const tab = await chrome.tabs.get(Number(tabId)).catch(() => null);
+    resolvedWindowId = Number(tab?.windowId);
+  }
+  if (!Number.isInteger(resolvedWindowId)) {
+    return { ok: false, message: "无法确定机器人所在的浏览器窗口" };
+  }
+  const expression = String(action?.expression || "").trim().toLowerCase();
+  if (!PET_EXPRESSIONS.has(expression)) {
+    return { ok: false, message: `不支持的机器人表情：${expression || "空"}` };
+  }
+  const durationMs = Math.min(5_000, Math.max(180, Number(action?.duration_ms) || 1_200));
+  const labels = {
+    neutral: "平静", happy: "开心", shy: "害羞", blink: "眨眼", wink: "Wink",
+    curious: "好奇", excited: "兴奋", surprised: "惊讶", sad: "难过",
+    sleepy: "困倦", determined: "认真",
+  };
+  await queuePetBroadcast(() => sendPetMessageToWindow(resolvedWindowId, {
+    type: "PET_PLAY_EXPRESSION",
+    expression,
+    duration_ms: durationMs,
+    label: labels[expression],
+  }));
+  return {
+    ok: true,
+    message: `机器人已做出${labels[expression]}表情`,
+    expression,
+    duration_ms: durationMs,
+  };
 }
 
 function sanitizeClientLogValue(value, key = "", depth = 0) {
@@ -2098,11 +2139,14 @@ async function runAgentLoop(message) {
       }
 
       const workspaceAction = isWorkspaceAction(action);
-      const scrollRejection = workspaceAction
+      const petExpressionAction = isPetExpressionAction(action);
+      const scrollRejection = workspaceAction || petExpressionAction
         ? null
         : SuperWebScrollPolicy.rejectScrollIfNeeded(scrollPolicy, action, page);
       let result = workspaceAction
         ? await executeWorkspaceAction(message.sessionPath, action, message.settings)
+        : petExpressionAction
+          ? await executePetExpressionAction(message.scopeWindowId, action, currentTabId)
         : scrollRejection || await executePageAction(currentTabId, action, {
           crossTabExecution: message.crossTabExecution,
           scopeWindowId: message.scopeWindowId,
@@ -2112,7 +2156,7 @@ async function runAgentLoop(message) {
       let nextPage = page;
       if (workspaceAction) {
         workspace = await backendRequest(`${message.sessionPath}/workspace`);
-      } else if (!scrollRejection) {
+      } else if (!petExpressionAction && !scrollRejection) {
         nextPage = action.name === "switch_tab"
           ? await getPageContextWithRetry(currentTabId)
           : await getPageContextAfterAction(currentTabId, page);
@@ -2387,11 +2431,14 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       });
       await emit({ type: "action_started", action: recordedAction });
       const workspaceAction = isWorkspaceAction(action);
-      const scrollRejection = workspaceAction
+      const petExpressionAction = isPetExpressionAction(action);
+      const scrollRejection = workspaceAction || petExpressionAction
         ? null
         : SuperWebScrollPolicy.rejectScrollIfNeeded(scrollPolicy, action, page);
       let result = workspaceAction
         ? await executeWorkspaceAction(message.sessionPath, action, message.settings)
+        : petExpressionAction
+          ? await executePetExpressionAction(message.scopeWindowId, action, currentTabId)
         : scrollRejection || await executePageAction(currentTabId, action, {
           crossTabExecution: message.crossTabExecution,
           scopeWindowId: message.scopeWindowId,
@@ -2411,7 +2458,7 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       let nextPage = page;
       if (workspaceAction) {
         workspace = await backendRequest(`${message.sessionPath}/workspace`);
-      } else if (!scrollRejection) {
+      } else if (!petExpressionAction && !scrollRejection) {
         nextPage = action.name === "switch_tab"
           ? await getPageContextWithRetry(currentTabId, {
             sessionId: message.sessionId,
@@ -2476,6 +2523,7 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
           batchSize: batch.length,
           durationMs: Math.round(performance.now() - actionStartedAt),
           workspaceAction,
+          petExpressionAction,
           observationChanged: pageObservationFingerprint(beforePage) !== pageObservationFingerprint(nextPage),
           ...actionLogSummary(action),
           ...actionResultLogSummary(result),

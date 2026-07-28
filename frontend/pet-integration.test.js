@@ -20,17 +20,23 @@ test("pet runs in an AX-hidden closed shadow host", () => {
   assert.doesNotMatch(host, /setAttribute\("role",\s*"button"\)/);
 });
 
-test("pet uses SVG, CSS state loops, WAAPI transitions and reduced motion", () => {
+test("pet uses a shell-free mechanical SVG face with high-refresh motion", () => {
   assert.match(host, /<svg class="pet__figure"/);
-  assert.match(host, /STATE_FACES/);
-  assert.match(host, /class="pet__face-text"/);
-  assert.match(host, /class="pet__spark/);
+  assert.match(host, /STATE_EXPRESSIONS/);
+  assert.match(host, /class="pet__eye-cluster/);
+  assert.match(host, /class="pet__mouth/);
+  assert.match(host, /playExpressionMotion/);
+  assert.match(host, /scheduleIdleGesture/);
+  assert.match(host, /"shy"/);
+  assert.match(host, /"wink"/);
   assert.match(host, /\.animate\(/);
   assert.match(styles, /\[data-state="thinking"\]/);
   assert.match(styles, /\[data-state="acting"\]/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(styles, /@keyframes pet-kirakira/);
-  assert.match(styles, /superweb-pet-edge/);
+  assert.match(styles, /@keyframes pet-idle-float/);
+  assert.match(styles, /\[data-expression="shy"\]/);
+  assert.match(styles, /\[data-expression="wink"\]/);
+  assert.doesNotMatch(host, /pet__shell|pet__spark|pet__orbit/);
   assert.match(styles, /:host\(\[data-capture-hidden="true"\]\)/);
 });
 
@@ -56,4 +62,12 @@ test("background derives state from the run registry and keeps window isolation"
   assert.match(background, /SuperWebWindowSync\.isWindowSynced\(state, windowId\)/);
   assert.match(background, /activeActionName: run\.activeActionName/);
   assert.match(background, /compacting: Boolean\(run\.compacting\)/);
+});
+
+test("agent expressions use a local window-scoped action path", () => {
+  assert.match(background, /function isPetExpressionAction/);
+  assert.match(background, /function executePetExpressionAction/);
+  assert.match(background, /type: "PET_PLAY_EXPRESSION"/);
+  assert.match(content, /ensurePet\(\)\?\.playExpression/);
+  assert.match(host, /playExpression,/);
 });

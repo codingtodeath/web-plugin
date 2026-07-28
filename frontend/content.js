@@ -565,6 +565,15 @@
         ensurePet()?.setState(message);
         sendResponse({ ok: true });
       }
+      if (message.type === "PET_PLAY_EXPRESSION") {
+        petEnabled = true;
+        ensurePet()?.playExpression(message.expression, {
+          duration: message.duration_ms,
+          source: "agent",
+          label: message.label,
+        });
+        sendResponse({ ok: true });
+      }
       if (message.type === "SET_PET_PLACEMENT") {
         petPlacement = message.placement || null;
         ensurePet()?.setPlacement(petPlacement, { animate: true });

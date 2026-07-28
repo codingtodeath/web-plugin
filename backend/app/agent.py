@@ -33,6 +33,7 @@ SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能�
 - scroll: {"name":"scroll","direction":"down"}
 - go_back: {"name":"go_back"}
 - switch_tab: {"name":"switch_tab","tab_id":123}
+- pet_expression: {"name":"pet_expression","expression":"wink","duration_ms":1200}
 - note_write: {"name":"note_write","key":"稳定且简短的主题键","content":"需要跨多步保留的关键信息"}
 - note_delete: {"name":"note_delete","key":"已有主题键"}
 - file_create: {"name":"file_create","path":"报告/结果.md","content":"完整文件内容"}
@@ -50,6 +51,7 @@ SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能�
 - 不得为了“看看下面还有什么”、读取长文章、寻找当前快照中已经存在的内容或在缺少加载证据时试探性 scroll；信息足够时直接回答，存在相关 ref 时优先 click。
 - scroll 使用 4 次可恢复额度；只有出现足够多、此前从未见过的新语义节点才恢复额度。动作结果提示没有新语义内容或已禁用后，应停止滚动，不得再次请求 scroll。
 - type 默认输入后按 Enter 以提交搜索；多行输入或只填值不提交时设置 press_enter=false。
+- pet_expression 用于用户明确要求与机器人互动或表达情绪时播放表情，可选 neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined。它不操作网页，也不需要 ref；普通网页任务中不要为了装饰自行调用。
 - 采取动作前确认它确实有助于完成用户当前请求。
 - task_notes 是当前会话的长期工作记忆，会在后续每轮和上下文压缩后继续提供。仅在长程任务中记录会影响后续判断、容易遗忘且尚未稳定进入最终答案的信息；不要逐步复述页面或把笔记当聊天输出。相同主题使用相同 key 更新。
 - created_files 只列出本会话由 SuperWeb 创建并仍受管理的文件。创建文件只能使用相对路径，且绝不会覆盖已有文件；修改或删除只能使用 created_files 中真实存在的 file_id，不得猜测。
@@ -86,6 +88,7 @@ page_summary 将替代旧页面完整可访问性树进入历史；highlight 应
 - {"name":"scroll","direction":"down"}
 - {"name":"go_back"}
 - {"name":"switch_tab","tab_id":123}
+- {"name":"pet_expression","expression":"wink","duration_ms":1200}
 - {"name":"note_write","key":"稳定且简短的主题键","content":"需要跨多步保留的关键信息"}
 - {"name":"note_delete","key":"已有主题键"}
 - {"name":"file_create","path":"报告/结果.md","content":"完整文件内容"}
@@ -105,6 +108,7 @@ page_summary 将替代旧页面完整可访问性树进入历史；highlight 应
 - 不得为了“看看下面还有什么”、阅读长页面、寻找快照中已有内容或缺少加载证据时试探性 scroll；信息足够时直接 ANSWER，存在相关 ref 时优先 click。
 - scroll 使用 4 次可恢复额度，只有出现足够多、此前从未见过的新语义节点才会恢复。动作结果提示没有新语义内容或已禁用后必须停止滚动。
 - type 默认会在输入后按 Enter；不应提交或需要多行输入时必须设置 press_enter=false。
+- pet_expression 只在用户明确要求与机器人互动或表达情绪时使用，可选 neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined。它不操作网页且不需要 ref；执行普通网页任务时不要把它当装饰动作。
 - 不声称已完成尚未执行的动作；动作结果会在下一轮 observation 中出现。
 - 必须依据 observation 的 ok 和 message 判断动作是否成功，不得把“暂未找到内容”描述成“没有行动权限”。
 - 点击失败后不要重复请求同一 ref，应选择其他相关元素或说明受限原因。

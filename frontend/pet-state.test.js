@@ -7,6 +7,7 @@ test("normalizes backend actions into a bounded visual vocabulary", () => {
   assert.equal(PetState.normalizeAction("press_enter"), "type");
   assert.equal(PetState.normalizeAction("go_back"), "navigate");
   assert.equal(PetState.normalizeAction("file_update"), "file");
+  assert.equal(PetState.normalizeAction("pet_expression"), "expression");
   assert.equal(PetState.normalizeAction("future_action"), "observe");
 });
 

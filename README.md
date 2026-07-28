@@ -95,6 +95,7 @@ flowchart LR
 | `scroll(direction)` | 为懒加载、虚拟列表或无限列表加载尚未挂载的内容 |
 | `go_back()` | 返回当前标签页的上一页 |
 | `switch_tab(tab_id)` | 切换到当前浏览器窗口内的另一个可用标签页 |
+| `pet_expression(expression, duration_ms)` | 播放机器人表情；用于用户明确发起的互动，不操作网页 |
 | `note_write(key, content)` | 写入或更新长程任务笔记 |
 | `note_delete(key)` | 删除任务笔记 |
 | `file_create(path, content)` | 在受限目录创建文件 |
@@ -104,6 +105,8 @@ flowchart LR
 动作不是盲目连续执行。每个页面动作后都会重新做轻量观察，并验证下一个目标的 `ref + role + name`、可见性、可操作性、所属容器和阻塞层。目标或页面语义明显变化时，剩余动作会被丢弃，Agent 使用新观察重新决策。动作计数、循环检测和日志均按单个实际执行的动作记录。
 
 滚动是例外操作，不是常规阅读方式。它采用可恢复额度：只有观察到足够多且此前未出现的新语义节点时才恢复；连续滚动没有产生有效语义变化时会被禁用，避免滚动循环。
+
+`pet_expression` 是窗口内的本地 UI 动作，支持 `neutral`、`happy`、`shy`、`blink`、`wink`、`curious`、`excited`、`surprised`、`sad`、`sleepy` 和 `determined`。它不使用页面 `ref`，不重新采集可访问性树，也不会改变网页动作批次的页面指纹。提示词会限制模型只在用户明确要求互动或表达情绪时调用，避免干扰正常网页任务。
 
 ## 目录结构
 

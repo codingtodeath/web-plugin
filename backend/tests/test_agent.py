@@ -78,6 +78,16 @@ def test_parse_note_and_file_actions() -> None:
     assert update.action.file_mode == "overwrite"
 
 
+def test_parse_pet_expression_action() -> None:
+    decision = parse_decision(
+        '{"type":"action","page_summary":"无需操作网页","reason":"响应用户互动请求",'
+        '"highlight":[],"action":{"name":"pet_expression","expression":"shy","duration_ms":1400}}'
+    )
+    assert decision.action is not None
+    assert decision.action.name == "pet_expression"
+    assert decision.action.expression == "shy"
+
+
 def test_loop_review_accepts_only_explicit_verdicts() -> None:
     loop = parse_decision(
         '{"type":"answer","page_summary":"循环复核","reason":"页面未变化",'

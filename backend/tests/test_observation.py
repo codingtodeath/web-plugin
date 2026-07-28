@@ -79,6 +79,18 @@ def test_switch_tab_requires_a_tab_id() -> None:
     assert action.tab_id == 42
 
 
+def test_pet_expression_requires_a_supported_expression() -> None:
+    with pytest.raises(ValueError, match="requires expression"):
+        BrowserAction.model_validate({"name": "pet_expression"})
+    with pytest.raises(ValidationError):
+        BrowserAction.model_validate({"name": "pet_expression", "expression": "dance"})
+    action = BrowserAction.model_validate(
+        {"name": "pet_expression", "expression": "wink", "duration_ms": 900}
+    )
+    assert action.expression == "wink"
+    assert action.duration_ms == 900
+
+
 def test_soft_node_limit_never_drops_actionable_refs() -> None:
     nodes = [
         {"role": "heading", "name": f"标题 {index}", "depth": 1}

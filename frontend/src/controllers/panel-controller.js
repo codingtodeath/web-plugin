@@ -810,6 +810,7 @@ function actionLabel(action) {
     switch_tab: "切换执行标签页",
     note_write: "记录任务笔记", note_delete: "删除任务笔记",
     file_create: "创建文件", file_update: "修改文件", file_delete: "删除文件",
+    pet_expression: "展示机器人表情",
   };
   return labels[action?.name] || "执行页面动作";
 }
@@ -827,6 +828,14 @@ function actionDescription(action) {
   if (action?.name === "file_create") return `创建文件 ${action.path || ""}`.trim();
   if (action?.name === "file_update") return `${action.file_mode === "append" ? "追加" : "修改"}文件 ${action.file_id || ""}`.trim();
   if (action?.name === "file_delete") return `删除文件 ${action.file_id || ""}`.trim();
+  if (action?.name === "pet_expression") {
+    const labels = {
+      neutral: "平静", happy: "开心", shy: "害羞", blink: "眨眼", wink: "Wink",
+      curious: "好奇", excited: "兴奋", surprised: "惊讶", sad: "难过",
+      sleepy: "困倦", determined: "认真",
+    };
+    return `机器人做出${labels[action.expression] || "互动"}表情`;
+  }
   if (action?.name === "navigate") {
     try {
       return `跳转到 ${new URL(action.url).hostname}`;
