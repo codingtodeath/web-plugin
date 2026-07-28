@@ -14,6 +14,7 @@ test("pet runs in an AX-hidden closed shadow host", () => {
   assert.match(host, /const HOST_ID = "superweb-pet-host"/);
   assert.match(host, /host\.setAttribute\("aria-hidden", "true"\)/);
   assert.match(host, /host\.attachShadow\(\{ mode: "closed" \}\)/);
+  assert.match(host, /stylesheet\.addEventListener\("load", revealHost/);
   assert.match(host, /data-superweb-ui/);
   assert.doesNotMatch(host, /tabIndex\s*=/);
   assert.doesNotMatch(host, /setAttribute\("role",\s*"button"\)/);
@@ -21,10 +22,15 @@ test("pet runs in an AX-hidden closed shadow host", () => {
 
 test("pet uses SVG, CSS state loops, WAAPI transitions and reduced motion", () => {
   assert.match(host, /<svg class="pet__figure"/);
+  assert.match(host, /STATE_FACES/);
+  assert.match(host, /class="pet__face-text"/);
+  assert.match(host, /class="pet__spark/);
   assert.match(host, /\.animate\(/);
   assert.match(styles, /\[data-state="thinking"\]/);
   assert.match(styles, /\[data-state="acting"\]/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(styles, /@keyframes pet-kirakira/);
+  assert.match(styles, /superweb-pet-edge/);
   assert.match(styles, /:host\(\[data-capture-hidden="true"\]\)/);
 });
 

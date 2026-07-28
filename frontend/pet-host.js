@@ -6,6 +6,18 @@
   const HEIGHT = 96;
   const EDGE_GAP = 10;
   const DRAG_THRESHOLD = 5;
+  const STATE_FACES = {
+    idle: "˶ᵔ ᵕ ᵔ˶",
+    thinking: "• ᴗ •?",
+    planning: "◕ ᴗ ◕",
+    acting: "•̀ ᴗ •́",
+    compacting: "⊙ ︿ ⊙",
+    waiting_user: "◕ ᴗ ◕",
+    paused: "－ ᴗ －",
+    success: "≧ ▽ ≦",
+    error: "； ︿ ；",
+    sleeping: "－ ω －",
+  };
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -34,11 +46,29 @@
     host.id = HOST_ID;
     host.setAttribute("aria-hidden", "true");
     host.setAttribute("data-superweb-ui", "pet");
+    host.style.cssText = [
+      "all: initial",
+      "position: fixed",
+      "z-index: 2147483646",
+      `width: ${WIDTH}px`,
+      `height: ${HEIGHT}px`,
+      "left: 0",
+      "top: 0",
+      "display: block",
+      "pointer-events: none",
+      "contain: layout style",
+      "opacity: 0",
+      "transition: opacity 160ms ease",
+    ].join(";");
     const shadow = host.attachShadow({ mode: "closed" });
 
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
     stylesheet.href = chrome.runtime.getURL("pet-host.css");
+    const revealHost = () => {
+      if (host.isConnected) host.style.opacity = "1";
+    };
+    stylesheet.addEventListener("load", revealHost, { once: true });
 
     const pet = document.createElement("div");
     pet.className = "pet";
@@ -49,16 +79,47 @@
     pet.innerHTML = `
       <div class="pet__bubble"><span class="pet__label">随时可以开始</span></div>
       <svg class="pet__figure" viewBox="0 0 76 84" aria-hidden="true" focusable="false">
-        <ellipse class="pet__shadow" cx="38" cy="77" rx="20" ry="4" />
+        <defs>
+          <linearGradient id="superweb-pet-pearl" x1="15%" y1="8%" x2="84%" y2="92%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity=".98" />
+            <stop offset="45%" stop-color="#e9fbff" stop-opacity=".94" />
+            <stop offset="100%" stop-color="#e9ddff" stop-opacity=".9" />
+          </linearGradient>
+          <linearGradient id="superweb-pet-edge" x1="8%" y1="12%" x2="92%" y2="88%">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="36%" stop-color="#7ce8ff" />
+            <stop offset="72%" stop-color="#c7a7ff" />
+            <stop offset="100%" stop-color="#fff3a8" />
+          </linearGradient>
+          <radialGradient id="superweb-pet-shimmer" cx="35%" cy="22%" r="72%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity=".9" />
+            <stop offset="48%" stop-color="#ffffff" stop-opacity=".18" />
+            <stop offset="100%" stop-color="#80ddff" stop-opacity="0" />
+          </radialGradient>
+          <filter id="superweb-pet-glow" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="2.4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <ellipse class="pet__shadow" cx="38" cy="77" rx="19" ry="3.5" />
+        <path class="pet__orbit" d="M9 45 C5 28 18 11 37 10 C57 9 70 25 67 44 C65 60 53 70 37 70 C22 70 13 61 9 49" />
+        <circle class="pet__orbit-dot" cx="9" cy="47" r="2.2" />
+        <g class="pet__sparkles" filter="url(#superweb-pet-glow)">
+          <path class="pet__spark pet__spark--one" d="M62 12 L64 17 L69 19 L64 21 L62 26 L60 21 L55 19 L60 17 Z" />
+          <path class="pet__spark pet__spark--two" d="M13 18 L14.4 21.6 L18 23 L14.4 24.4 L13 28 L11.6 24.4 L8 23 L11.6 21.6 Z" />
+          <path class="pet__spark pet__spark--three" d="M65 53 L66 55.5 L68.5 56.5 L66 57.5 L65 60 L64 57.5 L61.5 56.5 L64 55.5 Z" />
+        </g>
         <g class="pet__body">
-          <path class="pet__orbit" d="M11 47 C5 31 16 14 35 12 C55 10 69 24 66 43 C64 58 52 68 37 68 C24 68 15 61 11 51" />
-          <circle class="pet__orbit-dot" cx="11" cy="49" r="2.4" />
-          <path class="pet__shell" d="M25 18 L51 18 L59 29 L56 61 L43 70 L23 63 L18 34 Z" />
-          <path class="pet__fold" d="M43 55 L56 61 L43 70 Z" />
-          <path class="pet__visor" d="M23 29 L52 27 L54 42 L48 48 L27 47 L21 41 Z" />
-          <rect class="pet__eye" x="28" y="35" width="7" height="3.2" rx="1.6" />
-          <rect class="pet__eye" x="41" y="34" width="7" height="3.2" rx="1.6" />
-          <path class="pet__signal" d="M36 14 L39 8 L42 14 Z" />
+          <path class="pet__aura" d="M20 26 C22 16 30 11 38 11 C47 11 55 16 57 26 C63 31 65 40 62 49 C60 61 51 68 38 68 C25 68 16 61 14 49 C11 40 14 31 20 26 Z" />
+          <path class="pet__shell" d="M22 27 C23 18 30 14 38 14 C47 14 54 19 55 28 C61 34 61 43 58 51 C55 60 48 65 38 65 C28 65 20 60 17 51 C14 42 16 34 22 27 Z" />
+          <path class="pet__shimmer" d="M24 27 C28 19 36 17 44 19 C35 22 29 29 27 39 C24 49 29 57 35 62 C25 60 19 53 18 45 C17 37 19 31 24 27 Z" />
+          <circle class="pet__blush pet__blush--left" cx="25" cy="47" r="3.2" />
+          <circle class="pet__blush pet__blush--right" cx="51" cy="47" r="3.2" />
+          <text class="pet__face-text" x="38" y="43.5" text-anchor="middle" textLength="46" lengthAdjust="spacingAndGlyphs">˶ᵔ ᵕ ᵔ˶</text>
+          <path class="pet__signal" d="M35 15 C36 11 38 8 41 6 C41 10 40 13 38 16 Z" />
         </g>
       </svg>`;
     shadow.append(stylesheet, pet);
@@ -70,6 +131,7 @@
     let pointer = null;
     let bubbleTimer = null;
     let transientTimer = null;
+    const styleReadyTimer = setTimeout(revealHost, 800);
     let terminalHoldUntil = 0;
     let queuedState = null;
     let destroyed = false;
@@ -152,6 +214,7 @@
       pet.dataset.state = state;
       pet.dataset.action = action;
       pet.querySelector(".pet__label").textContent = PetState.stateLabel(state, action, next?.message);
+      pet.querySelector(".pet__face-text").textContent = STATE_FACES[state] || STATE_FACES.idle;
       if (changed) playTransition(state);
       if (announce && changed) showBubble(["error", "waiting_user", "paused"].includes(state) ? 4200 : 1900);
     }
@@ -278,6 +341,7 @@
       destroyed = true;
       clearTimeout(bubbleTimer);
       clearTimeout(transientTimer);
+      clearTimeout(styleReadyTimer);
       window.removeEventListener("resize", onViewportChange);
       window.visualViewport?.removeEventListener("resize", onViewportChange);
       host.getAnimations?.().forEach((animation) => animation.cancel());
