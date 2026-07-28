@@ -767,8 +767,33 @@ header {
 .markdown-table-scroll tbody tr:last-child td { border-bottom: 0; }
 .markdown-table-scroll code { white-space: nowrap; }
 
-#chat-form { flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px 4px; border-top: 1px solid #e5eaf2; background: white; }
-.composer-row { min-width: 0; display: flex; align-items: stretch; gap: 8px; }
+#chat-form { flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-top: 1px solid #e5eaf2; background: white; }
+.composer-surface {
+  min-width: 0;
+  padding: 10px 10px 8px;
+  border: 1px solid #ccd5e3;
+  border-radius: 7px;
+  background: #f8fafc;
+  transition: border-color .14s ease, box-shadow .14s ease, background-color .14s ease;
+}
+.composer-surface:focus-within {
+  border-color: #4c6ef5;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(76, 110, 245, .12);
+}
+.composer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; margin-top: 5px; }
+.composer-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
 
 .quote-list { display: flex; flex-direction: column; gap: 5px; max-height: 126px; overflow-y: auto; }
 .quote-chip {
@@ -794,34 +819,44 @@ header {
 .user-quote-preview span { display: block; }
 .user-quote-preview span { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-textarea {
-  flex: 1;
-  width: 0;
+#prompt {
+  display: block;
+  width: 100%;
   min-width: 0;
-  min-height: 54px;
-  max-height: 96px;
-  overflow-y: auto;
+  min-height: 21px;
+  max-height: 147px;
+  overflow-y: hidden;
   resize: none;
-  border: 1px solid #ccd5e3;
-  border-radius: var(--radius-sm);
-  padding: 10px;
+  border: 0;
+  border-radius: 0;
+  padding: 0 2px;
+  color: #27364a;
+  background: transparent;
+  font-size: 13px;
+  line-height: 21px;
   outline: none;
 }
 
-textarea:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76, 110, 245, .12); }
+#prompt:focus { box-shadow: none; }
+#prompt::placeholder { color: #8d99a8; }
 
-.advanced-control { flex: 0 0 auto; position: relative; display: flex; }
+.advanced-control { flex: 0 0 auto; position: relative; display: block; }
 .advanced-toggle {
-  min-width: 54px;
-  padding: 0 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: 1px solid #ccd5e3;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   color: #526176;
   background: #f8fafc;
-  font-size: 11px;
-  font-weight: 600;
   cursor: pointer;
 }
+.advanced-toggle svg { width: 16px; height: 16px; overflow: visible; }
+.advanced-toggle path,
+.advanced-toggle circle { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
+.advanced-toggle circle { fill: currentColor; stroke-width: 0; }
 .advanced-toggle:hover,
 .advanced-toggle[aria-expanded="true"] { color: #315fba; border-color: #9db1d6; background: #f2f6fd; }
 .advanced-toggle:focus-visible { outline: 2px solid rgba(49, 95, 186, .25); outline-offset: 1px; }
@@ -844,7 +879,7 @@ textarea:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76, 110, 245,
 .advanced-popover::after {
   content: "";
   position: absolute;
-  right: 20px;
+  right: 10px;
   bottom: -5px;
   width: 8px;
   height: 8px;
@@ -914,21 +949,24 @@ textarea:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76, 110, 245,
 .cross-tab-option.disabled input { cursor: not-allowed; }
 
 #send {
+  display: grid;
   flex: 0 0 auto;
-  align-self: stretch;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: var(--radius-sm);
-  padding: 0 15px;
+  border-radius: 50%;
+  padding: 0;
   color: white;
   background: #3b5bdb;
   font-weight: 600;
-  white-space: nowrap;
   cursor: pointer;
 }
 
+.send-icon { display: block; font-family: Bahnschrift, "Segoe UI Symbol", sans-serif; font-size: 18px; font-weight: 650; line-height: 1; transform: translateY(-1px); }
 #send:disabled { opacity: .5; cursor: not-allowed; }
 #send.pause-button:disabled { cursor: wait; }
-#send.pause-button { flex-basis: 54px; width: 54px; padding: 0; border-radius: var(--radius-xs); background: #b45309; font-size: 14px; }
+#send.pause-button { width: 32px; padding: 0; border-radius: 50%; background: #b45309; }
 #send.pause-button:hover:not(:disabled) { background: #92400e; }
 #send.continue-button { background: #0f766e; }
 #send.continue-button:hover:not(:disabled) { background: #0d5f59; }
@@ -939,7 +977,7 @@ textarea:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76, 110, 245,
 #send.return-button:hover:not(:disabled) { background: #92400e; }
 #send:focus-visible { outline: 2px solid rgba(49, 95, 186, .34); outline-offset: 2px; }
 #send.return-button:focus-visible { outline-color: rgba(180, 83, 9, .4); }
-.hint { flex: 0 0 auto; margin: 0; padding: 4px 13px 9px; color: #94a3b8; background: white; font-size: 10px; text-align: right; }
+.hint { min-width: 0; color: #94a3b8; font-size: 9px; line-height: 1.35; }
 
 .confirm-overlay {
   position: fixed;
@@ -1018,9 +1056,7 @@ textarea:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76, 110, 245,
   .messages { padding: 11px; }
   .message { max-width: 95%; }
   .global-token-usage { margin-top: 6px; }
-  .composer-row { gap: 5px; }
-  #send { padding: 0 10px; }
-  #send.pause-button { padding: 0; }
+  .composer-surface { padding-inline: 9px; }
   .welcome-card { padding: 20px 18px 17px; }
   .welcome-hero { min-height: 38px; }
 }
@@ -1030,6 +1066,6 @@ textarea:focus { border-color: #4c6ef5; box-shadow: 0 0 0 3px rgba(76, 110, 245,
   .brand { padding-bottom: 7px; }
   .hint { display: none; }
   .session-list { margin-top: 7px; }
-  #chat-form { padding-bottom: 7px; }
+  #chat-form { padding-bottom: 8px; }
   .welcome-card { margin-top: 10px; margin-bottom: 10px; }
 }

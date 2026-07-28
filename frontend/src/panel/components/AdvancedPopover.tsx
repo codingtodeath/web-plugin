@@ -7,8 +7,15 @@ export function AdvancedPopover() {
         type="button"
         aria-expanded="false"
         aria-controls="advanced-popover"
+        title="高级设置"
       >
-        高级
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M4 5h12M4 10h12M4 15h12" />
+          <circle cx="8" cy="5" r="1.5" />
+          <circle cx="13" cy="10" r="1.5" />
+          <circle cx="7" cy="15" r="1.5" />
+        </svg>
+        <span className="visually-hidden">高级设置</span>
       </button>
       <section id="advanced-popover" className="advanced-popover" aria-label="任务高级设置" hidden>
         <div className="advanced-heading">
