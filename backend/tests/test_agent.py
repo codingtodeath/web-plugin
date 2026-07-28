@@ -135,12 +135,44 @@ def test_browser_action_can_carry_a_pet_cue() -> None:
     assert decision.action.pet.expression == "determined"
 
 
+def test_action_decision_can_carry_non_terminal_prelude_pet_cues() -> None:
+    payload = {
+        "type": "action",
+        "page_summary": "搜索首页",
+        "reason": "先挥手再搜索",
+        "highlight": ["e2"],
+        "pet": [{"expression": "wave", "duration_ms": 1000}],
+        "actions": [{
+            "name": "type",
+            "ref": "e2",
+            "text": "Hollow Knight",
+            "press_enter": True,
+        }],
+    }
+    for decision in (
+        parse_decision(json.dumps(payload, ensure_ascii=False)),
+        _parse_stream_action_decision(json.dumps(
+            {key: value for key, value in payload.items() if key != "type"},
+            ensure_ascii=False,
+        )),
+    ):
+        assert decision.type == "action"
+        assert len(decision.actions) == 1
+        assert decision.pet[0].expression == "wave"
+        assert decision.pet[0].duration_ms == 1000
+
+
 def test_explicit_pet_requests_are_page_independent() -> None:
     for prompt in (SYSTEM_PROMPT, STREAM_SYSTEM_PROMPT):
         assert "独立于浏览器动作" in prompt
         assert "不得" in prompt and "pet_expression" in prompt
         assert "不占 actions 的 1–5 个限额" in prompt
         assert "约一秒" in prompt and "1000" in prompt
+        assert "同时包含表情与网页或工作区操作" in prompt
+        assert "必须返回 action 决策" in prompt or "必须使用 ACTION" in prompt
+        assert "不会结束任务" in prompt
+        assert "ANSWER 是终止性决策" in prompt
+        assert "不得用 ANSWER 承诺" in prompt or "不得在 ANSWER 中承诺" in prompt
 
 
 def test_loop_review_accepts_only_explicit_verdicts() -> None:

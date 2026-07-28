@@ -81,6 +81,8 @@ test("agent expressions use an independent affect channel", () => {
   assert.match(background, /function deliverPetExpression/);
   assert.match(background, /function playPetCueForAction/);
   assert.match(background, /function executeDecisionPetCues/);
+  assert.match(background, /function executeExplicitDecisionPetCues/);
+  assert.match(background, /const cues = explicitDecisionPetCues\(decision, fallback\)/);
   assert.match(background, /DEFAULT_ACTION_PET_EXPRESSIONS/);
   assert.match(background, /delete recorded\.pet/);
   assert.match(background, /executePageAction\(currentTabId, executionAction/);
@@ -88,6 +90,12 @@ test("agent expressions use an independent affect channel", () => {
   assert.match(background, /\.filter\(\(action\) => !isPetExpressionAction\(action\)\)/);
   assert.match(background, /const delivery = playPetCue\(windowId, normalized, tabId\)/);
   assert.match(background, /await waitForPetExpression\(normalized\.duration_ms, signal\)/);
+  assert.equal(
+    (background.match(/await executeExplicitDecisionPetCues\(/g) || []).length,
+    2,
+    "both non-streaming and streaming action loops should play prelude cues",
+  );
+  assert.match(background, /petCueCount: Array\.isArray\(decisionMetadata\?\.pet\)/);
   assert.doesNotMatch(
     background,
     /executePetExpressionAction[\s\S]{0,1800}queuePetBroadcast\(\(\) => sendPetMessageToWindow/,

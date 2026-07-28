@@ -14,13 +14,21 @@ from .observation import format_page_context
 logger = logging.getLogger("superweb.agent")
 MAX_PAGE_NODES = 10_000
 MAX_FORMAT_ATTEMPTS = 3
+DEFERRED_ACTION_ANSWER_PATTERNS = (
+    re.compile(r"请(?:在)?下一轮"),
+    re.compile(r"下一轮(?:再|告诉|继续|开始)"),
+    re.compile(r"(?:接下来|随后|之后|稍后)(?:我)?(?:会|将)(?:继续|开始|帮你|为你|替你)"),
+    re.compile(r"(?:马上|现在)(?:开始|继续)(?:搜索|操作|执行|处理)"),
+    re.compile(r"请稍等"),
+    re.compile(r"\b(?:next turn|please wait|i(?:'ll| will) (?:continue|start|search))\b", re.IGNORECASE),
+)
 
 
 SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能依据用户需求、对话历史、当前页面语义快照和动作观察结果做决定。
 
 每次只能返回一个 JSON 对象，不要使用 Markdown，不要补充 JSON 以外的内容。可选格式：
 1. 直接回答：{"type":"answer","page_summary":"与任务有关的当前页面摘要","reason":"现在可以回答的理由","highlight":["ax-123"],"pet":[{"expression":"happy","duration_ms":1200,"reason":"友好回应"}],"answer":"给用户的中文回答"}
-2. 执行动作：{"type":"action","page_summary":"与任务有关的当前页面摘要","reason":"采取这一批动作的理由","highlight":["ax-123","ax-456"],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段","pet":{"expression":"determined","duration_ms":1200,"reason":"认真填写"}},{"name":"click","ref":"ax-456","reason":"继续处理","pet":{"expression":"curious","duration_ms":900,"reason":"查看结果"}}]}
+2. 执行动作：{"type":"action","page_summary":"与任务有关的当前页面摘要","reason":"先挥手再采取这一批动作","highlight":["ax-123","ax-456"],"pet":[{"expression":"wave","duration_ms":1000,"reason":"先回应用户的表情要求"}],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段","pet":{"expression":"determined","duration_ms":1200,"reason":"认真填写"}},{"name":"click","ref":"ax-456","reason":"继续处理","pet":{"expression":"curious","duration_ms":900,"reason":"查看结果"}}]}
 
 每次决策都必须同时生成以下语义记忆字段：
 - page_summary：概括当前页面与用户目标有关的信息、当前状态和潜在障碍。它将替代旧页面完整可访问性树进入历史。
@@ -52,7 +60,9 @@ SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能�
 - type 默认输入后按 Enter 以提交搜索；多行输入或只填值不提交时设置 press_enter=false。
 - 表情是独立于浏览器动作、工具动作、观察和循环检测的伴随通道，不得再把 pet_expression 放进 actions。可选表情：neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined、love、cheer、wave、hug、pout、angry、cry、panic、smug、confused、proud、sparkly、laugh、nervous、celebrate、peek、dance、apologize、thinking、cat、kiss。
 - 每个浏览器或工作区动作都应积极附带一个符合意图的 pet 对象；回答也应在顶层 pet 列表中附带合适表情。系统会在省略时使用默认表情，但你应优先主动选择更贴合语气和动作的表情。
-- 用户只要求展示表情/手势时，返回 answer 决策，把全部表情按顺序放入顶层 pet 列表，回答正文保持简短；不要生成网页动作。这与当前网页内容或网页有无表情控件无关。pet 不占 actions 的 1–5 个限额；按用户要求设置 duration_ms，“约一秒”使用 1000。
+- 当用户请求同时包含表情与网页或工作区操作时，必须返回 action 决策：把需要在本批动作之前展示的表情按顺序放入顶层 pet 列表，同时在 actions 中返回真实操作。播放顶层 pet 不会结束任务；pet 不占 actions 的 1–5 个限额。
+- 只有用户请求不包含任何网页或工作区操作、确实只是展示表情/手势时，才返回 answer 决策并把全部表情放入顶层 pet 列表。网页是否有表情控件与此无关；按用户要求设置 duration_ms，“约一秒”使用 1000。
+- ANSWER 是终止性决策，只能在用户要求的所有网页或工作区步骤已经完成、已获得足够证据回答，或确实无法继续且能说明客观原因时使用。任务仍有可执行步骤时，不得用 ANSWER 承诺“接下来”“稍后”或“马上”继续；应立即返回 ACTION。
 - 采取动作前确认它确实有助于完成用户当前请求。
 - task_notes 是当前会话的长期工作记忆，会在后续每轮和上下文压缩后继续提供。仅在长程任务中记录会影响后续判断、容易遗忘且尚未稳定进入最终答案的信息；不要逐步复述页面或把笔记当聊天输出。相同主题使用相同 key 更新。
 - created_files 只列出本会话由 SuperWeb 创建并仍受管理的文件。创建文件只能使用相对路径，且绝不会覆盖已有文件；修改或删除只能使用 created_files 中真实存在的 file_id，不得猜测。
@@ -79,7 +89,7 @@ STREAM_SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你
 执行页面动作时：
 第一行只输出 ACTION
 第二行开始只输出一个决策 JSON，不要使用 Markdown 代码块：
-{"page_summary":"与任务有关的当前页面摘要","reason":"采取这一批动作的理由","highlight":["ax-123","ax-456"],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段","pet":{"expression":"determined","duration_ms":1200,"reason":"认真填写"}},{"name":"click","ref":"ax-456","reason":"继续处理","pet":{"expression":"curious","duration_ms":900,"reason":"查看结果"}}]}
+{"page_summary":"与任务有关的当前页面摘要","reason":"先挥手再采取这一批动作","highlight":["ax-123","ax-456"],"pet":[{"expression":"wave","duration_ms":1000,"reason":"先回应用户的表情要求"}],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段","pet":{"expression":"determined","duration_ms":1200,"reason":"认真填写"}},{"name":"click","ref":"ax-456","reason":"继续处理","pet":{"expression":"curious","duration_ms":900,"reason":"查看结果"}}]}
 
 page_summary 将替代旧页面完整可访问性树进入历史；highlight 应列出支持判断、动作执行或失败恢复所需的当前页面 ref。只选择真正相关的 ref，动作目标必须包含在内；没有相关元素时返回空列表。
 
@@ -110,7 +120,9 @@ page_summary 将替代旧页面完整可访问性树进入历史；highlight 应
 - type 默认会在输入后按 Enter；不应提交或需要多行输入时必须设置 press_enter=false。
 - 表情是独立于浏览器动作、工具动作、观察和循环检测的伴随通道，不得把 pet_expression 放进 actions。可选：neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined、love、cheer、wave、hug、pout、angry、cry、panic、smug、confused、proud、sparkly、laugh、nervous、celebrate、peek、dance、apologize、thinking、cat、kiss。
 - 每个浏览器或工作区动作都应积极附带符合意图的 pet 对象；ANSWER 的 META 也应在顶层 pet 列表中附带合适表情。系统会在省略时提供默认表情，但你应优先主动选择更贴合语气与动作的表情。
-- 用户只要求展示表情/手势时，使用 ANSWER，把全部表情按顺序放入 META 的顶层 pet 列表，正文保持简短，不要生成网页动作。网页是否有表情控件与此无关。pet 不占 actions 的 1–5 个限额；“约一秒”使用 duration_ms=1000。
+- 当用户请求同时包含表情与网页或工作区操作时，必须使用 ACTION：将本批动作前要展示的表情按顺序放入决策 JSON 的顶层 pet 列表，同时在 actions 中返回真实操作。顶层 pet 不会结束任务，也不占 actions 的 1–5 个限额。
+- 只有不包含任何网页或工作区操作的纯表情/手势请求才能使用 ANSWER，并把全部表情放入 META 的顶层 pet 列表。网页是否有表情控件与此无关；“约一秒”使用 duration_ms=1000。
+- ANSWER 是终止性决策，仅在全部要求已完成、已有足够证据回答，或确实无法继续且能说明客观原因时使用。任务仍有可执行步骤时，不得在 ANSWER 中承诺“接下来”“稍后”或“马上”继续，必须立即使用 ACTION。
 - 不声称已完成尚未执行的动作；动作结果会在下一轮 observation 中出现。
 - 必须依据 observation 的 ok 和 message 判断动作是否成功，不得把“暂未找到内容”描述成“没有行动权限”。
 - 点击失败后不要重复请求同一 ref，应选择其他相关元素或说明受限原因。
@@ -198,6 +210,19 @@ def validate_loop_review_decision(decision: AgentDecision) -> AgentDecision:
     return decision.model_copy(update={"answer": verdict})
 
 
+def _validate_terminal_answer(answer: str, request: AgentRequest) -> None:
+    if request.response_mode != "decision":
+        return
+    normalized = re.sub(r"\s+", " ", str(answer or "")).strip()
+    if not normalized:
+        return
+    if any(pattern.search(normalized) for pattern in DEFERRED_ACTION_ANSWER_PATTERNS):
+        raise ValueError(
+            "ANSWER 是终止性决策，但回复声称要在下一轮或稍后继续执行尚未完成的操作；"
+            "如果任务仍需操作页面或工作区，必须立即返回 ACTION，不能要求用户再次确认开始"
+        )
+
+
 def _format_repair_messages(
     base_messages: list[dict[str, str]],
     invalid_output: str,
@@ -217,7 +242,7 @@ def _format_repair_messages(
         {
             "role": "user",
             "content": (
-                "你上一条回复不符合规定的输出协议，尚未执行任何动作。"
+                "你上一条回复不符合规定的决策或输出协议，尚未执行任何动作。"
                 f"解析错误：{str(error)[:500]}\n"
                 f"请重新生成完整回复。{protocol_instruction}"
                 "不要解释错误，不要使用 Markdown 代码块，不要在 JSON 字符串中使用未转义的双引号。"
@@ -469,6 +494,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
         action_buffer = ""
         raw_output = ""
         answer_chars = 0
+        answer_text = ""
         usage = TokenUsage()
         decision: AgentDecision | None = None
         protocol_error: ValueError | None = None
@@ -489,6 +515,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
 
             if mode == "answer":
                 answer_chars += len(delta)
+                answer_text += delta
                 yield {"type": "answer_delta", "delta": delta}
                 continue
             if mode == "answer_meta":
@@ -506,6 +533,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
                 answer_meta_buffer = ""
                 if remainder:
                     answer_chars += len(remainder)
+                    answer_text += remainder
                     yield {"type": "answer_delta", "delta": remainder}
                 continue
             if mode == "action":
@@ -537,6 +565,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
                         answer_meta_buffer = ""
                         if answer_remainder:
                             answer_chars += len(answer_remainder)
+                            answer_text += answer_remainder
                             yield {"type": "answer_delta", "delta": answer_remainder}
             elif prefix == "ACTION":
                 mode = "action"
@@ -562,6 +591,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
                         raise ValueError("模型返回了空回答")
                     mode = "answer"
                     answer_chars = len(answer)
+                    answer_text = answer
                     yield {"type": "answer_delta", "delta": answer}
                 elif upper.startswith("ACTION"):
                     mode = "action"
@@ -573,6 +603,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
                     if decision.type == "answer":
                         answer = decision.answer or ""
                         answer_chars = len(answer)
+                        answer_text = answer
                         yield {"type": "answer_delta", "delta": answer}
 
             if mode == "answer_meta":
@@ -586,11 +617,14 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
                     mode = "answer"
                     migrated_answer = decision.answer or "已经按你的要求展示表情。"
                     answer_chars = len(migrated_answer)
+                    answer_text = migrated_answer
                     yield {"type": "answer_delta", "delta": migrated_answer}
             if request.response_mode == "answer_only" and mode != "answer":
                 raise ValueError("只回答模式只允许输出 ANSWER")
             if decision is None:
                 raise ValueError("模型没有返回完整的语义决策")
+            if mode == "answer":
+                _validate_terminal_answer(answer_text, request)
             _validate_decision_refs(decision, request)
         except ValueError as exc:
             log_event(
@@ -610,6 +644,11 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
                 raise ValueError(
                     f"模型连续 {MAX_FORMAT_ATTEMPTS} 次返回不合法的决策格式，最后一次错误：{exc}"
                 ) from exc
+            if answer_chars:
+                yield {
+                    "type": "answer_reset",
+                    "reason": "模型把尚未完成的操作错误地作为最终回答，正在重新生成动作决策",
+                }
             messages = _format_repair_messages(
                 base_messages,
                 raw_output,

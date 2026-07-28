@@ -604,6 +604,58 @@ def test_invalid_action_json_is_sent_back_to_model_for_regeneration(monkeypatch)
     assert events[-1]["decision_type"] == "action"
 
 
+def test_premature_terminal_answer_is_retracted_and_regenerated_as_action(monkeypatch) -> None:
+    class FakeLLMClient:
+        calls = 0
+        messages: list[list[dict[str, str]]] = []
+
+        def __init__(self, _config, _api_key) -> None:
+            pass
+
+        async def stream_complete(self, messages, **_kwargs):
+            FakeLLMClient.calls += 1
+            FakeLLMClient.messages.append(messages)
+            content = (
+                'ANSWER\nMETA {"page_summary":"搜索首页","reason":"先回应用户","highlight":[],'
+                '"pet":[{"expression":"wave","duration_ms":1000}]}\n'
+                "👋 向你挥手！接下来我会帮你搜索，请在下一轮告诉我准备搜索。"
+                if FakeLLMClient.calls == 1
+                else (
+                    'ACTION\n{"page_summary":"搜索首页","reason":"立即执行搜索",'
+                    '"highlight":["ax-1"],"pet":[{"expression":"wave","duration_ms":1000}],'
+                    '"action":{"name":"click","ref":"ax-1","reason":"打开搜索"}}'
+                )
+            )
+            yield {"type": "delta", "delta": content}
+            yield {
+                "type": "usage",
+                "usage": {
+                    "input_tokens": 10,
+                    "output_tokens": 5,
+                    "total_tokens": 15,
+                    "estimated": False,
+                },
+            }
+
+    monkeypatch.setattr(agent_module, "OpenAICompatibleClient", FakeLLMClient)
+
+    async def collect():
+        return [event async for event in stream_decide(_stream_request())]
+
+    events = asyncio.run(collect())
+
+    assert FakeLLMClient.calls == 2
+    assert len([event for event in events if event["type"] == "answer_reset"]) == 1
+    assert next(event["action"] for event in events if event["type"] == "action")["ref"] == "ax-1"
+    assert events[-1]["decision_type"] == "action"
+    assert "终止性决策" in FakeLLMClient.messages[1][-1]["content"]
+    assert sum(
+        event["usage"]["total_tokens"]
+        for event in events
+        if event["type"] == "usage"
+    ) == 30
+
+
 def test_unknown_action_ref_is_sent_back_to_model_for_regeneration(monkeypatch) -> None:
     class FakeLLMClient:
         calls = 0

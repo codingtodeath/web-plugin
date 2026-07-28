@@ -783,6 +783,12 @@ function createStreamingMessage(onFirstPaint = null) {
         node.appendChild(detail);
       }
     },
+    discard() {
+      if (frameId !== null) cancelAnimationFrame(frameId);
+      frameId = null;
+      text = "";
+      node.remove();
+    },
     getText() {
       return text;
     },
@@ -2086,6 +2092,13 @@ async function handleStreamEvent(event) {
       });
     }
     stream.renderer.append(delta);
+    return;
+  }
+  if (event.type === "answer_reset") {
+    stream.renderer?.discard();
+    stream.renderer = null;
+    stream.statusNode?.remove();
+    stream.statusNode = createThinkingActivity(event.message || "正在重新检查尚未完成的任务…");
     return;
   }
   if (event.type === "action_started") {

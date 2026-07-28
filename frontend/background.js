@@ -809,6 +809,11 @@ function decisionPetCues(decision, fallbackExpression = "happy") {
     : [normalizePetCue(null, fallbackExpression)];
 }
 
+function explicitDecisionPetCues(decision, fallbackExpression = "happy") {
+  const cues = Array.isArray(decision?.pet) ? decision.pet : [];
+  return cues.slice(0, 32).map((cue) => normalizePetCue(cue, fallbackExpression));
+}
+
 async function resolvePetWindowId(windowId, tabId = null) {
   let resolvedWindowId = Number(windowId);
   if (!Number.isInteger(resolvedWindowId) && Number.isInteger(Number(tabId))) {
@@ -857,6 +862,17 @@ function playPetCueForAction(windowId, action, tabId = null) {
 
 async function executeDecisionPetCues(windowId, decision, tabId = null, signal = null, fallback = "happy") {
   return playPetCueSequence(windowId, decisionPetCues(decision, fallback), tabId, signal);
+}
+
+async function executeExplicitDecisionPetCues(
+  windowId,
+  decision,
+  tabId = null,
+  signal = null,
+  fallback = "happy",
+) {
+  const cues = explicitDecisionPetCues(decision, fallback);
+  return cues.length ? playPetCueSequence(windowId, cues, tabId, signal) : [];
 }
 
 async function executePetExpressionAction(windowId, action, tabId = null, signal = null) {
@@ -2221,6 +2237,14 @@ async function runAgentLoop(message) {
       throw new Error("模型返回了无法识别的决策");
     }
 
+    await executeExplicitDecisionPetCues(
+      message.scopeWindowId,
+      decision,
+      currentTabId,
+      null,
+      "happy",
+    );
+
     const batchOriginPage = page;
     const batchOriginTabId = currentTabId;
     const batch = SuperWebActionBatch.prepareBatch(batchOriginPage, decisionActions);
@@ -2430,6 +2454,7 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
     let decisionType = null;
     let actions = [];
     let decisionMetadata = null;
+    const roundAnswerStart = progress.answer.length;
     await emit({ type: "status", message: index === 0 ? "正在观察页面并思考…" : "正在根据页面变化继续处理…" });
     void reportClientLog("info", "agent_decision_round_started", "开始新的 Agent 决策轮次", {
       sessionId: message.sessionId,
@@ -2456,6 +2481,23 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
         if (event.type === "answer_delta") {
           progress.answer += event.delta;
           await emit({ type: "answer_delta", delta: event.delta });
+        } else if (event.type === "answer_reset") {
+          progress.answer = progress.answer.slice(0, roundAnswerStart);
+          await emit({
+            type: "answer_reset",
+            message: event.reason || "模型正在重新检查尚未完成的任务…",
+          });
+          void reportClientLog(
+            "warning",
+            "premature_terminal_answer_retracted",
+            "已撤回模型过早返回的终止性回答",
+            {
+              sessionId: message.sessionId,
+              runId: message.runId,
+              tabId: currentTabId,
+              decisionRound: index + 1,
+            },
+          );
         } else if (event.type === "action_batch") {
           actions = Array.isArray(event.actions) ? event.actions : [];
         } else if (event.type === "action") {
@@ -2481,6 +2523,7 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       answerChars: progress.answer.length,
       totalTokens: progress.usage.total_tokens,
       highlightCount: Array.isArray(decisionMetadata?.highlight) ? decisionMetadata.highlight.length : 0,
+      petCueCount: Array.isArray(decisionMetadata?.pet) ? decisionMetadata.pet.length : 0,
       pageSummaryChars: String(decisionMetadata?.page_summary || "").length,
     });
 
@@ -2507,6 +2550,14 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
     if (decisionType !== "action" || !actions.length) {
       throw new Error("模型流返回了无法识别的决策");
     }
+
+    await executeExplicitDecisionPetCues(
+      message.scopeWindowId,
+      decisionMetadata || {},
+      currentTabId,
+      signal,
+      "happy",
+    );
 
     const batchOriginPage = page;
     const batchOriginTabId = currentTabId;
@@ -3770,6 +3821,11 @@ function logRunDeliverySummary(run, terminalEvent) {
 }
 
 function recordRunEvent(run, event) {
+  if (event.type === "answer_reset") {
+    run.answerPacer.cancel();
+    deliverRecordedRunEvent(run, event);
+    return;
+  }
   if (event.type === "answer_delta") {
     const delta = String(event.delta || "");
     if (!delta) return;
