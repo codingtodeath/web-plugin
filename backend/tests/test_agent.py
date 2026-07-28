@@ -5,6 +5,7 @@ import pytest
 from app.agent import (
     STREAM_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
+    _parse_stream_action_decision,
     parse_decision,
     validate_loop_review_decision,
 )
@@ -83,22 +84,63 @@ def test_parse_note_and_file_actions() -> None:
     assert update.action.file_mode == "overwrite"
 
 
-def test_parse_pet_expression_action() -> None:
+def test_legacy_pet_action_is_migrated_out_of_browser_actions() -> None:
     decision = parse_decision(
         '{"type":"action","page_summary":"无需操作网页","reason":"响应用户互动请求",'
         '"highlight":[],"action":{"name":"pet_expression","expression":"shy","duration_ms":1400}}'
     )
+    assert decision.type == "answer"
+    assert decision.action is None
+    assert decision.actions == []
+    assert decision.pet[0].expression == "shy"
+    assert decision.pet[0].duration_ms == 1400
+
+    streamed = _parse_stream_action_decision(
+        '{"page_summary":"无需操作网页","reason":"响应用户互动请求","highlight":[],'
+        '"actions":[{"name":"pet_expression","expression":"wink","duration_ms":800}]}'
+    )
+    assert streamed.type == "answer"
+    assert streamed.actions == []
+    assert streamed.pet[0].expression == "wink"
+
+
+def test_pet_cues_are_independent_from_the_five_browser_action_limit() -> None:
+    pet = [
+        {"expression": expression, "duration_ms": 1000}
+        for expression in ["shy", "wave", "hug", "cat", "cry", "smug", "celebrate"]
+    ]
+    decision = parse_decision(json.dumps({
+        "type": "answer",
+        "page_summary": "无需操作网页",
+        "reason": "按顺序展示表情",
+        "highlight": [],
+        "pet": pet,
+        "answer": "开始展示。",
+    }, ensure_ascii=False))
+    assert decision.actions == []
+    assert [cue.expression for cue in decision.pet] == [
+        "shy", "wave", "hug", "cat", "cry", "smug", "celebrate",
+    ]
+
+
+def test_browser_action_can_carry_a_pet_cue() -> None:
+    decision = parse_decision(
+        '{"type":"action","page_summary":"表单","reason":"继续填写","highlight":["e2"],'
+        '"actions":[{"name":"type","ref":"e2","text":"内容","press_enter":false,'
+        '"pet":{"expression":"determined","duration_ms":900}}]}'
+    )
     assert decision.action is not None
-    assert decision.action.name == "pet_expression"
-    assert decision.action.expression == "shy"
+    assert decision.action.name == "type"
+    assert decision.action.pet is not None
+    assert decision.action.pet.expression == "determined"
 
 
-def test_explicit_pet_requests_are_page_independent_and_continue_in_batches() -> None:
+def test_explicit_pet_requests_are_page_independent() -> None:
     for prompt in (SYSTEM_PROMPT, STREAM_SYSTEM_PROMPT):
-        assert "与当前网页内容、网页是否有表情控件无关" in prompt
-        assert "必须返回 ACTION 并执行 pet_expression" in prompt
-        assert "请求超过 5 个时先按顺序执行前 5 个" in prompt
-        assert "“约一秒”使用 1000" in prompt
+        assert "独立于浏览器动作" in prompt
+        assert "不得" in prompt and "pet_expression" in prompt
+        assert "不占 actions 的 1–5 个限额" in prompt
+        assert "约一秒" in prompt and "1000" in prompt
 
 
 def test_loop_review_accepts_only_explicit_verdicts() -> None:

@@ -97,6 +97,12 @@ export type PetExpression =
   | "cat"
   | "kiss";
 
+export interface PetCue {
+  expression: PetExpression;
+  duration_ms?: number;
+  reason?: string | null;
+}
+
 export interface PetStateMessage {
   type: "PET_STATE_CHANGED";
   epoch: string;

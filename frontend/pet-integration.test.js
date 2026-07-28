@@ -74,23 +74,25 @@ test("background derives state from the run registry and keeps window isolation"
   assert.match(background, /compacting: Boolean\(run\.compacting\)/);
 });
 
-test("agent expressions use a local window-scoped action path", () => {
+test("agent expressions use an independent affect channel", () => {
   assert.match(background, /function isPetExpressionAction/);
   assert.match(background, /function executePetExpressionAction/);
   assert.match(background, /function waitForPetExpression/);
   assert.match(background, /function deliverPetExpression/);
+  assert.match(background, /function playPetCueForAction/);
+  assert.match(background, /function executeDecisionPetCues/);
+  assert.match(background, /DEFAULT_ACTION_PET_EXPRESSIONS/);
+  assert.match(background, /delete recorded\.pet/);
+  assert.match(background, /executePageAction\(currentTabId, executionAction/);
   assert.match(background, /type: "PET_PLAY_EXPRESSION"/);
-  assert.match(background, /const delivery = deliverPetExpression\(resolvedWindowId/);
-  assert.match(background, /await waitForPetExpression\(durationMs, signal\)/);
-  assert.match(background, /const delivered = await delivery/);
+  assert.match(background, /\.filter\(\(action\) => !isPetExpressionAction\(action\)\)/);
+  assert.match(background, /const delivery = playPetCue\(windowId, normalized, tabId\)/);
+  assert.match(background, /await waitForPetExpression\(normalized\.duration_ms, signal\)/);
   assert.doesNotMatch(
     background,
     /executePetExpressionAction[\s\S]{0,1800}queuePetBroadcast\(\(\) => sendPetMessageToWindow/,
   );
-  assert.match(
-    background,
-    /executePetExpressionAction\(message\.scopeWindowId, action, currentTabId, signal\)/,
-  );
+  assert.match(background, /void playPetCueForAction\(message\.scopeWindowId, action, currentTabId\)/);
   assert.match(content, /ensurePet\(\)\?\.playExpression/);
   assert.match(host, /playExpression,/);
 });

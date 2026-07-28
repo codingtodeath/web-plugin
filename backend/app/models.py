@@ -82,6 +82,21 @@ class AgentRequest(BaseModel):
     llm: LLMConfig
 
 
+class PetCue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expression: Literal[
+        "neutral", "happy", "shy", "blink", "wink", "curious",
+        "excited", "surprised", "sad", "sleepy", "determined",
+        "love", "cheer", "wave", "hug", "pout", "angry", "cry",
+        "panic", "smug", "confused", "proud", "sparkly", "laugh",
+        "nervous", "celebrate", "peek", "dance", "apologize",
+        "thinking", "cat", "kiss",
+    ]
+    duration_ms: int = Field(default=1_200, ge=180, le=5_000)
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class BrowserAction(BaseModel):
     name: Literal[
         "click", "type", "scroll", "go_back", "switch_tab",
@@ -100,6 +115,7 @@ class BrowserAction(BaseModel):
     path: str | None = Field(default=None, max_length=1_000)
     file_id: str | None = Field(default=None, max_length=100)
     file_mode: Literal["overwrite", "append"] | None = None
+    pet: PetCue | None = None
     expression: Literal[
         "neutral", "happy", "shy", "blink", "wink", "curious",
         "excited", "surprised", "sad", "sleepy", "determined",
@@ -222,7 +238,38 @@ class AgentDecision(BaseModel):
     answer: str | None = Field(default=None, max_length=250_000)
     action: BrowserAction | None = None
     actions: list[BrowserAction] = Field(default_factory=list, max_length=5)
+    pet: list[PetCue] = Field(default_factory=list, max_length=32)
     usage: TokenUsage = Field(default_factory=TokenUsage)
+
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_legacy_pet_actions(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        migrated = dict(value)
+        raw_actions = migrated.get("actions")
+        if not isinstance(raw_actions, list) or not raw_actions:
+            raw_action = migrated.get("action")
+            raw_actions = [raw_action] if isinstance(raw_action, dict) else []
+        browser_actions: list[Any] = []
+        pet_cues = list(migrated.get("pet") or [])
+        for raw_action in raw_actions:
+            if isinstance(raw_action, dict) and raw_action.get("name") == "pet_expression":
+                if raw_action.get("expression"):
+                    pet_cues.append({
+                        "expression": raw_action.get("expression"),
+                        "duration_ms": raw_action.get("duration_ms", 1_200),
+                        "reason": raw_action.get("reason"),
+                    })
+                continue
+            browser_actions.append(raw_action)
+        migrated["pet"] = pet_cues
+        migrated["actions"] = browser_actions
+        migrated["action"] = browser_actions[0] if browser_actions else None
+        if migrated.get("type") == "action" and not browser_actions and pet_cues:
+            migrated["type"] = "answer"
+            migrated["answer"] = migrated.get("answer") or "已经按你的要求展示表情。"
+        return migrated
 
     @model_validator(mode="after")
     def validate_decision(self) -> "AgentDecision":

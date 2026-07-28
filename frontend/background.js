@@ -649,6 +649,7 @@ function workspacePayload(workspace) {
 
 function actionForHistory(action) {
   const recorded = { ...(action || {}) };
+  delete recorded.pet;
   if (typeof recorded.content === "string") {
     recorded.content_chars = recorded.content.length;
     delete recorded.content;
@@ -660,7 +661,9 @@ function decisionActionList(decision) {
   const actions = Array.isArray(decision?.actions) && decision.actions.length
     ? decision.actions
     : decision?.action ? [decision.action] : [];
-  return actions.slice(0, SuperWebActionBatch.MAX_BATCH_ACTIONS);
+  return actions
+    .filter((action) => !isPetExpressionAction(action))
+    .slice(0, SuperWebActionBatch.MAX_BATCH_ACTIONS);
 }
 
 const BATCH_GUARD_MESSAGES = {
@@ -758,46 +761,111 @@ async function deliverPetExpression(windowId, payload, timeoutMs = 800) {
   return delivered;
 }
 
-async function executePetExpressionAction(windowId, action, tabId = null, signal = null) {
+const PET_EXPRESSION_LABELS = {
+  neutral: "平静", happy: "开心", shy: "害羞", blink: "眨眼", wink: "Wink",
+  curious: "好奇", excited: "兴奋", surprised: "惊讶", sad: "难过",
+  sleepy: "困倦", determined: "认真",
+  love: "喜欢", cheer: "加油", wave: "挥手", hug: "拥抱",
+  pout: "撅嘴", angry: "生气", cry: "哭哭", panic: "慌张",
+  smug: "得意", confused: "困惑", proud: "骄傲", sparkly: "闪亮",
+  laugh: "大笑", nervous: "紧张", celebrate: "庆祝", peek: "探头",
+  dance: "跳舞", apologize: "道歉", thinking: "思考",
+  cat: "猫猫", kiss: "亲亲",
+};
+
+const DEFAULT_ACTION_PET_EXPRESSIONS = {
+  click: "curious",
+  type: "determined",
+  scroll: "surprised",
+  go_back: "excited",
+  switch_tab: "curious",
+  note_write: "thinking",
+  note_delete: "thinking",
+  file_create: "proud",
+  file_update: "determined",
+  file_delete: "apologize",
+};
+
+function normalizePetCue(value, fallbackExpression = "happy") {
+  const source = value && typeof value === "object" ? value : {};
+  const requested = String(source.expression || fallbackExpression).trim().toLowerCase();
+  const expression = PET_EXPRESSIONS.has(requested) ? requested : fallbackExpression;
+  return {
+    expression,
+    duration_ms: Math.min(5_000, Math.max(180, Number(source.duration_ms) || 1_200)),
+    reason: String(source.reason || "").trim().slice(0, 500),
+  };
+}
+
+function petCueForAction(action) {
+  const fallback = DEFAULT_ACTION_PET_EXPRESSIONS[action?.name] || "determined";
+  return normalizePetCue(action?.pet, fallback);
+}
+
+function decisionPetCues(decision, fallbackExpression = "happy") {
+  const cues = Array.isArray(decision?.pet) ? decision.pet : [];
+  return cues.length
+    ? cues.slice(0, 32).map((cue) => normalizePetCue(cue, fallbackExpression))
+    : [normalizePetCue(null, fallbackExpression)];
+}
+
+async function resolvePetWindowId(windowId, tabId = null) {
   let resolvedWindowId = Number(windowId);
   if (!Number.isInteger(resolvedWindowId) && Number.isInteger(Number(tabId))) {
     const tab = await chrome.tabs.get(Number(tabId)).catch(() => null);
     resolvedWindowId = Number(tab?.windowId);
   }
+  return Number.isInteger(resolvedWindowId) ? resolvedWindowId : null;
+}
+
+async function playPetCue(windowId, cue, tabId = null) {
+  const resolvedWindowId = await resolvePetWindowId(windowId, tabId);
   if (!Number.isInteger(resolvedWindowId)) {
     return { ok: false, message: "无法确定机器人所在的浏览器窗口" };
   }
-  const expression = String(action?.expression || "").trim().toLowerCase();
-  if (!PET_EXPRESSIONS.has(expression)) {
-    return { ok: false, message: `不支持的机器人表情：${expression || "空"}` };
-  }
-  const durationMs = Math.min(5_000, Math.max(180, Number(action?.duration_ms) || 1_200));
-  const labels = {
-    neutral: "平静", happy: "开心", shy: "害羞", blink: "眨眼", wink: "Wink",
-    curious: "好奇", excited: "兴奋", surprised: "惊讶", sad: "难过",
-    sleepy: "困倦", determined: "认真",
-    love: "喜欢", cheer: "加油", wave: "挥手", hug: "拥抱",
-    pout: "撅嘴", angry: "生气", cry: "哭哭", panic: "慌张",
-    smug: "得意", confused: "困惑", proud: "骄傲", sparkly: "闪亮",
-    laugh: "大笑", nervous: "紧张", celebrate: "庆祝", peek: "探头",
-    dance: "跳舞", apologize: "道歉", thinking: "思考",
-    cat: "猫猫", kiss: "亲亲",
-  };
-  const delivery = deliverPetExpression(resolvedWindowId, {
+  const normalized = normalizePetCue(cue);
+  const delivered = await deliverPetExpression(resolvedWindowId, {
     type: "PET_PLAY_EXPRESSION",
-    expression,
-    duration_ms: durationMs,
-    label: labels[expression],
+    expression: normalized.expression,
+    duration_ms: normalized.duration_ms,
+    label: PET_EXPRESSION_LABELS[normalized.expression],
   });
-  await waitForPetExpression(durationMs, signal);
-  const delivered = await delivery;
   return {
     ok: true,
-    message: `机器人已做出${labels[expression]}表情`,
-    expression,
-    duration_ms: durationMs,
+    message: `机器人已做出${PET_EXPRESSION_LABELS[normalized.expression]}表情`,
+    expression: normalized.expression,
+    duration_ms: normalized.duration_ms,
     delivery_confirmed: delivered,
   };
+}
+
+async function playPetCueSequence(windowId, cues, tabId = null, signal = null) {
+  const results = [];
+  for (const cue of cues) {
+    signal?.throwIfAborted?.();
+    const normalized = normalizePetCue(cue);
+    const delivery = playPetCue(windowId, normalized, tabId);
+    await waitForPetExpression(normalized.duration_ms, signal);
+    results.push(await delivery);
+  }
+  return results;
+}
+
+function playPetCueForAction(windowId, action, tabId = null) {
+  return playPetCue(windowId, petCueForAction(action), tabId);
+}
+
+async function executeDecisionPetCues(windowId, decision, tabId = null, signal = null, fallback = "happy") {
+  return playPetCueSequence(windowId, decisionPetCues(decision, fallback), tabId, signal);
+}
+
+async function executePetExpressionAction(windowId, action, tabId = null, signal = null) {
+  const [result] = await playPetCueSequence(windowId, [{
+    expression: action?.expression,
+    duration_ms: action?.duration_ms,
+    reason: action?.reason,
+  }], tabId, signal);
+  return result;
 }
 
 function sanitizeClientLogValue(value, key = "", depth = 0) {
@@ -2112,6 +2180,7 @@ async function runAgentLoop(message) {
     });
     addTokenUsage(usage, decision.usage);
     if (decision.type !== "answer" || !decision.answer) throw new Error("Ask 模式下模型没有返回回答");
+    await executeDecisionPetCues(message.scopeWindowId, decision, currentTabId, null, "happy");
     return {
       answer: decision.answer,
       steps,
@@ -2136,6 +2205,7 @@ async function runAgentLoop(message) {
     addTokenUsage(usage, decision.usage);
 
     if (decision.type === "answer") {
+      await executeDecisionPetCues(message.scopeWindowId, decision, currentTabId, null, "happy");
       return {
         answer: decision.answer,
         steps,
@@ -2197,14 +2267,18 @@ async function runAgentLoop(message) {
 
       const workspaceAction = isWorkspaceAction(action);
       const petExpressionAction = isPetExpressionAction(action);
+      const executionAction = actionForHistory(action);
       const scrollRejection = workspaceAction || petExpressionAction
         ? null
         : SuperWebScrollPolicy.rejectScrollIfNeeded(scrollPolicy, action, page);
+      if (!petExpressionAction) {
+        void playPetCueForAction(message.scopeWindowId, action, currentTabId).catch(() => {});
+      }
       let result = workspaceAction
-        ? await executeWorkspaceAction(message.sessionPath, action, message.settings)
+        ? await executeWorkspaceAction(message.sessionPath, executionAction, message.settings)
         : petExpressionAction
           ? await executePetExpressionAction(message.scopeWindowId, action, currentTabId)
-        : scrollRejection || await executePageAction(currentTabId, action, {
+        : scrollRejection || await executePageAction(currentTabId, executionAction, {
           crossTabExecution: message.crossTabExecution,
           scopeWindowId: message.scopeWindowId,
           sessionId: message.sessionId,
@@ -2332,6 +2406,13 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
     if (decisionType !== "answer" || !progress.answer.trim()) {
       throw new Error("Ask 模式下模型没有返回回答");
     }
+    await executeDecisionPetCues(
+      message.scopeWindowId,
+      decisionMetadata || {},
+      currentTabId,
+      signal,
+      "happy",
+    );
     progress.finalObservation = SuperWebSemanticHistory.buildObservationMemory(page, decisionMetadata || {});
     progress.finalReason = decisionMetadata?.reason || "";
     return {
@@ -2404,6 +2485,13 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
     });
 
     if (decisionType === "answer") {
+      await executeDecisionPetCues(
+        message.scopeWindowId,
+        decisionMetadata || {},
+        currentTabId,
+        signal,
+        "happy",
+      );
       progress.finalObservation = SuperWebSemanticHistory.buildObservationMemory(page, decisionMetadata || {});
       progress.finalReason = decisionMetadata?.reason || "";
       return {
@@ -2489,14 +2577,18 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       await emit({ type: "action_started", action: recordedAction });
       const workspaceAction = isWorkspaceAction(action);
       const petExpressionAction = isPetExpressionAction(action);
+      const executionAction = actionForHistory(action);
       const scrollRejection = workspaceAction || petExpressionAction
         ? null
         : SuperWebScrollPolicy.rejectScrollIfNeeded(scrollPolicy, action, page);
+      if (!petExpressionAction) {
+        void playPetCueForAction(message.scopeWindowId, action, currentTabId).catch(() => {});
+      }
       let result = workspaceAction
-        ? await executeWorkspaceAction(message.sessionPath, action, message.settings)
+        ? await executeWorkspaceAction(message.sessionPath, executionAction, message.settings)
         : petExpressionAction
           ? await executePetExpressionAction(message.scopeWindowId, action, currentTabId, signal)
-        : scrollRejection || await executePageAction(currentTabId, action, {
+        : scrollRejection || await executePageAction(currentTabId, executionAction, {
           crossTabExecution: message.crossTabExecution,
           scopeWindowId: message.scopeWindowId,
           sessionId: message.sessionId,

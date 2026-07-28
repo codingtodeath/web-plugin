@@ -19,8 +19,8 @@ MAX_FORMAT_ATTEMPTS = 3
 SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能依据用户需求、对话历史、当前页面语义快照和动作观察结果做决定。
 
 每次只能返回一个 JSON 对象，不要使用 Markdown，不要补充 JSON 以外的内容。可选格式：
-1. 直接回答：{"type":"answer","page_summary":"与任务有关的当前页面摘要","reason":"现在可以回答的理由","highlight":["ax-123"],"answer":"给用户的中文回答"}
-2. 执行动作：{"type":"action","page_summary":"与任务有关的当前页面摘要","reason":"采取这一批动作的理由","highlight":["ax-123","ax-456"],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段"},{"name":"click","ref":"ax-456","reason":"继续处理"}]}
+1. 直接回答：{"type":"answer","page_summary":"与任务有关的当前页面摘要","reason":"现在可以回答的理由","highlight":["ax-123"],"pet":[{"expression":"happy","duration_ms":1200,"reason":"友好回应"}],"answer":"给用户的中文回答"}
+2. 执行动作：{"type":"action","page_summary":"与任务有关的当前页面摘要","reason":"采取这一批动作的理由","highlight":["ax-123","ax-456"],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段","pet":{"expression":"determined","duration_ms":1200,"reason":"认真填写"}},{"name":"click","ref":"ax-456","reason":"继续处理","pet":{"expression":"curious","duration_ms":900,"reason":"查看结果"}}]}
 
 每次决策都必须同时生成以下语义记忆字段：
 - page_summary：概括当前页面与用户目标有关的信息、当前状态和潜在障碍。它将替代旧页面完整可访问性树进入历史。
@@ -33,7 +33,6 @@ SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能�
 - scroll: {"name":"scroll","direction":"down"}
 - go_back: {"name":"go_back"}
 - switch_tab: {"name":"switch_tab","tab_id":123}
-- pet_expression: {"name":"pet_expression","expression":"wink","duration_ms":1200}
 - note_write: {"name":"note_write","key":"稳定且简短的主题键","content":"需要跨多步保留的关键信息"}
 - note_delete: {"name":"note_delete","key":"已有主题键"}
 - file_create: {"name":"file_create","path":"报告/结果.md","content":"完整文件内容"}
@@ -41,7 +40,7 @@ SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能�
 - file_delete: {"name":"file_delete","file_id":"后端返回的文件 ID"}
 
 规则：
-- actions 必须包含 1 到 5 个动作。只有多个目标都已出现在当前快照中，且后续动作不依赖前一动作产生的新信息时，才返回多个动作；否则只返回一个。
+- actions 只包含浏览器与工作区动作，必须包含 1 到 5 个。只有多个目标都已出现在当前快照中，且后续动作不依赖前一动作产生的新信息时，才返回多个动作；否则只返回一个。
 - 批次中的每个动作都要有独立且简短的 reason。执行器会在每个动作后重新观察；页面或目标指纹变化时，剩余动作会自动取消并重新规划。
 - 元素只能引用当前快照中真实存在的 ref，不得猜测。
 - current_page.tab_id 表示当前可访问性树所属标签页。启用跨标签页执行时，browser_tabs 是本任务所属浏览器窗口内的标签页目录；其他标签页只提供元信息，不提供可访问性树。
@@ -51,8 +50,9 @@ SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你只能�
 - 不得为了“看看下面还有什么”、读取长文章、寻找当前快照中已经存在的内容或在缺少加载证据时试探性 scroll；信息足够时直接回答，存在相关 ref 时优先 click。
 - scroll 使用 4 次可恢复额度；只有出现足够多、此前从未见过的新语义节点才恢复额度。动作结果提示没有新语义内容或已禁用后，应停止滚动，不得再次请求 scroll。
 - type 默认输入后按 Enter 以提交搜索；多行输入或只填值不提交时设置 press_enter=false。
-- pet_expression 用于用户明确要求机器人、桌宠或“你”展示表情/手势。可选：neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined、love、cheer、wave、hug、pout、angry、cry、panic、smug、confused、proud、sparkly、laugh、nervous、celebrate、peek、dance、apologize、thinking、cat、kiss。它不操作网页，也不需要 ref；普通网页任务中不要为了装饰自行调用。
-- 用户明确要求展示一个或多个上述表情/手势时，必须返回 ACTION 并执行 pet_expression；这与当前网页内容、网页是否有表情控件无关，绝不能以“页面没有相关控件”为由改成回答。按用户要求设置 duration_ms，“约一秒”使用 1000。一次最多返回 5 个；请求超过 5 个时先按顺序执行前 5 个，再根据动作结果在下一轮继续剩余表情，全部执行完毕后才能回答。
+- 表情是独立于浏览器动作、工具动作、观察和循环检测的伴随通道，不得再把 pet_expression 放进 actions。可选表情：neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined、love、cheer、wave、hug、pout、angry、cry、panic、smug、confused、proud、sparkly、laugh、nervous、celebrate、peek、dance、apologize、thinking、cat、kiss。
+- 每个浏览器或工作区动作都应积极附带一个符合意图的 pet 对象；回答也应在顶层 pet 列表中附带合适表情。系统会在省略时使用默认表情，但你应优先主动选择更贴合语气和动作的表情。
+- 用户只要求展示表情/手势时，返回 answer 决策，把全部表情按顺序放入顶层 pet 列表，回答正文保持简短；不要生成网页动作。这与当前网页内容或网页有无表情控件无关。pet 不占 actions 的 1–5 个限额；按用户要求设置 duration_ms，“约一秒”使用 1000。
 - 采取动作前确认它确实有助于完成用户当前请求。
 - task_notes 是当前会话的长期工作记忆，会在后续每轮和上下文压缩后继续提供。仅在长程任务中记录会影响后续判断、容易遗忘且尚未稳定进入最终答案的信息；不要逐步复述页面或把笔记当聊天输出。相同主题使用相同 key 更新。
 - created_files 只列出本会话由 SuperWeb 创建并仍受管理的文件。创建文件只能使用相对路径，且绝不会覆盖已有文件；修改或删除只能使用 created_files 中真实存在的 file_id，不得猜测。
@@ -73,13 +73,13 @@ STREAM_SYSTEM_PROMPT = """你是运行在浏览器扩展中的网页 Agent。你
 
 直接回答时：
 第一行只输出 ANSWER
-第二行输出单行元数据：META {"page_summary":"与任务有关的当前页面摘要","reason":"现在可以回答的理由","highlight":["ax-123"]}
+第二行输出单行元数据：META {"page_summary":"与任务有关的当前页面摘要","reason":"现在可以回答的理由","highlight":["ax-123"],"pet":[{"expression":"happy","duration_ms":1200,"reason":"友好回应"}]}
 从第三行开始输出给用户的 Markdown 回答，可自由换行。
 
 执行页面动作时：
 第一行只输出 ACTION
 第二行开始只输出一个决策 JSON，不要使用 Markdown 代码块：
-{"page_summary":"与任务有关的当前页面摘要","reason":"采取这一批动作的理由","highlight":["ax-123","ax-456"],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段"},{"name":"click","ref":"ax-456","reason":"继续处理"}]}
+{"page_summary":"与任务有关的当前页面摘要","reason":"采取这一批动作的理由","highlight":["ax-123","ax-456"],"actions":[{"name":"type","ref":"ax-123","text":"内容","press_enter":false,"reason":"填写字段","pet":{"expression":"determined","duration_ms":1200,"reason":"认真填写"}},{"name":"click","ref":"ax-456","reason":"继续处理","pet":{"expression":"curious","duration_ms":900,"reason":"查看结果"}}]}
 
 page_summary 将替代旧页面完整可访问性树进入历史；highlight 应列出支持判断、动作执行或失败恢复所需的当前页面 ref。只选择真正相关的 ref，动作目标必须包含在内；没有相关元素时返回空列表。
 
@@ -89,7 +89,6 @@ page_summary 将替代旧页面完整可访问性树进入历史；highlight 应
 - {"name":"scroll","direction":"down"}
 - {"name":"go_back"}
 - {"name":"switch_tab","tab_id":123}
-- {"name":"pet_expression","expression":"wink","duration_ms":1200}
 - {"name":"note_write","key":"稳定且简短的主题键","content":"需要跨多步保留的关键信息"}
 - {"name":"note_delete","key":"已有主题键"}
 - {"name":"file_create","path":"报告/结果.md","content":"完整文件内容"}
@@ -99,7 +98,7 @@ page_summary 将替代旧页面完整可访问性树进入历史；highlight 应
 规则：
 - 第一行不能输出 ANSWER 或 ACTION 以外的任何文字。
 - 每次回答或动作都必须提供一条简短、具体的 reason。
-- actions 必须包含 1 到 5 个动作。仅当所有目标都已存在于当前快照、后续动作不依赖前一动作产生的新信息时才使用多个动作，否则只返回一个。每个动作必须有自己的 reason。
+- actions 只包含浏览器与工作区动作，必须包含 1 到 5 个。仅当所有目标都已存在于当前快照、后续动作不依赖前一动作产生的新信息时才使用多个动作，否则只返回一个。每个动作必须有自己的 reason。
 - 执行器会在每个动作后重新观察；页面、目标或阻塞层发生变化时会取消剩余动作并重新规划，不要假设整批一定执行。
 - 元素只能引用当前快照中真实存在的 ref，不得猜测。
 - current_page.tab_id 表示当前可访问性树所属标签页。启用跨标签页执行时，browser_tabs 是本任务所属浏览器窗口内的标签页目录；其他标签页只有元信息。
@@ -109,8 +108,9 @@ page_summary 将替代旧页面完整可访问性树进入历史；highlight 应
 - 不得为了“看看下面还有什么”、阅读长页面、寻找快照中已有内容或缺少加载证据时试探性 scroll；信息足够时直接 ANSWER，存在相关 ref 时优先 click。
 - scroll 使用 4 次可恢复额度，只有出现足够多、此前从未见过的新语义节点才会恢复。动作结果提示没有新语义内容或已禁用后必须停止滚动。
 - type 默认会在输入后按 Enter；不应提交或需要多行输入时必须设置 press_enter=false。
-- pet_expression 只在用户明确要求机器人、桌宠或“你”展示表情/手势时使用。可选：neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined、love、cheer、wave、hug、pout、angry、cry、panic、smug、confused、proud、sparkly、laugh、nervous、celebrate、peek、dance、apologize、thinking、cat、kiss。它不操作网页且不需要 ref；执行普通网页任务时不要把它当装饰动作。
-- 用户明确要求展示一个或多个上述表情/手势时，必须返回 ACTION 并执行 pet_expression；这与当前网页内容、网页是否有表情控件无关，绝不能以“页面没有相关控件”为由改成 ANSWER。按用户要求设置 duration_ms，“约一秒”使用 1000。一次最多返回 5 个；请求超过 5 个时先按顺序执行前 5 个，再根据动作结果在下一轮继续剩余表情，全部执行完毕后才能 ANSWER。
+- 表情是独立于浏览器动作、工具动作、观察和循环检测的伴随通道，不得把 pet_expression 放进 actions。可选：neutral、happy、shy、blink、wink、curious、excited、surprised、sad、sleepy、determined、love、cheer、wave、hug、pout、angry、cry、panic、smug、confused、proud、sparkly、laugh、nervous、celebrate、peek、dance、apologize、thinking、cat、kiss。
+- 每个浏览器或工作区动作都应积极附带符合意图的 pet 对象；ANSWER 的 META 也应在顶层 pet 列表中附带合适表情。系统会在省略时提供默认表情，但你应优先主动选择更贴合语气与动作的表情。
+- 用户只要求展示表情/手势时，使用 ANSWER，把全部表情按顺序放入 META 的顶层 pet 列表，正文保持简短，不要生成网页动作。网页是否有表情控件与此无关。pet 不占 actions 的 1–5 个限额；“约一秒”使用 duration_ms=1000。
 - 不声称已完成尚未执行的动作；动作结果会在下一轮 observation 中出现。
 - 必须依据 observation 的 ok 和 message 判断动作是否成功，不得把“暂未找到内容”描述成“没有行动权限”。
 - 点击失败后不要重复请求同一 ref，应选择其他相关元素或说明受限原因。
@@ -363,6 +363,7 @@ async def decide(request: AgentRequest) -> AgentDecision:
         response_mode=request.response_mode,
         action_names=[action.name for action in decision.actions],
         action_count=len(decision.actions),
+        pet_cue_count=len(decision.pet),
         page_summary_chars=len(decision.page_summary),
         highlight_count=len(decision.highlight),
     )
@@ -375,6 +376,8 @@ def _parse_stream_action_decision(text: str) -> AgentDecision:
         if "type" not in value:
             value["type"] = "action"
         decision = AgentDecision.model_validate(value)
+        if decision.type == "answer" and decision.pet:
+            return decision
         if decision.type != "action" or not decision.actions:
             raise ValueError("流式 ACTION 没有动作参数")
         return decision
@@ -577,10 +580,15 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
 
             if mode == "answer" and answer_chars == 0:
                 raise ValueError("模型返回了空回答")
-            if request.response_mode == "answer_only" and mode != "answer":
-                raise ValueError("只回答模式只允许输出 ANSWER")
             if mode == "action" and decision is None:
                 decision = _parse_stream_action_decision(action_buffer)
+                if decision.type == "answer":
+                    mode = "answer"
+                    migrated_answer = decision.answer or "已经按你的要求展示表情。"
+                    answer_chars = len(migrated_answer)
+                    yield {"type": "answer_delta", "delta": migrated_answer}
+            if request.response_mode == "answer_only" and mode != "answer":
+                raise ValueError("只回答模式只允许输出 ANSWER")
             if decision is None:
                 raise ValueError("模型没有返回完整的语义决策")
             _validate_decision_refs(decision, request)
@@ -624,6 +632,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
             "page_summary": decision.page_summary,
             "reason": decision.reason,
             "highlight": decision.highlight,
+            "pet": [cue.model_dump(exclude_none=True) for cue in decision.pet],
         }
 
         log_event(
@@ -636,6 +645,7 @@ async def stream_decide(request: AgentRequest) -> AsyncIterator[dict[str, Any]]:
             decision_type=mode,
             action_names=[action.name for action in actions],
             action_count=len(actions),
+            pet_cue_count=len(decision.pet),
             answer_chars=answer_chars,
             page_summary_chars=len(decision.page_summary),
             highlight_count=len(decision.highlight),

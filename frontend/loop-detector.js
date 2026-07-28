@@ -19,7 +19,7 @@
   }
 
   function stableValue(value, key = "") {
-    if (key === "reason") return undefined;
+    if (key === "reason" || key === "pet") return undefined;
     if (key === "content" && typeof value === "string") {
       return { content_chars: value.length, content_hash: hashText(value) };
     }

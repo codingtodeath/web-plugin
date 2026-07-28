@@ -11,7 +11,8 @@ assert.match(background, /SuperWebActionBatch\.prepareBatch\(batchOriginPage, ac
 assert.match(background, /evaluatePendingBatch\(/);
 assert.match(background, /agent_action_batch_interrupted/);
 assert.match(background, /batch_remaining/);
-assert.match(agent, /actions 必须包含 1 到 5 个动作/);
+assert.match(agent, /actions 只包含浏览器与工作区动作，必须包含 1 到 5 个/);
+assert.match(agent, /pet 不占 actions 的 1–5 个限额/);
 assert.match(agent, /"type": "action_batch"/);
 
 console.log("action batch integration tests passed");

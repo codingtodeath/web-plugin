@@ -38,6 +38,21 @@ function testActionReasonDoesNotChangeSignature() {
   );
 }
 
+function testPetCueDoesNotChangeBrowserActionSignature() {
+  assert.equal(
+    actionSignature({
+      name: "click",
+      ref: "ax-1",
+      pet: { expression: "curious", duration_ms: 900 },
+    }),
+    actionSignature({
+      name: "click",
+      ref: "ax-1",
+      pet: { expression: "wink", duration_ms: 1800 },
+    }),
+  );
+}
+
 function testFileContentsUseDistinctCompactSignatures() {
   const first = actionSignature({ name: "file_update", file_id: "f1", content: "alpha" });
   const second = actionSignature({ name: "file_update", file_id: "f1", content: "bravo" });
@@ -98,6 +113,7 @@ function testCheckpointRestoresTheSameActionWindow() {
 
 testThirdOccurrenceTriggersReview();
 testActionReasonDoesNotChangeSignature();
+testPetCueDoesNotChangeBrowserActionSignature();
 testFileContentsUseDistinctCompactSignatures();
 testDifferentPageDoesNotMatch();
 testFifthSuspicionForcesStop();
