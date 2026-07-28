@@ -25,6 +25,8 @@ test("pet uses a shell-free mechanical SVG face with high-refresh motion", () =>
   assert.match(host, /STATE_EXPRESSIONS/);
   assert.match(host, /class="pet__eye-cluster/);
   assert.match(host, /class="pet__mouth/);
+  assert.match(host, /class="pet__frame pet__frame--left"/);
+  assert.match(host, /class="pet__frame pet__frame--right"/);
   assert.match(host, /playExpressionMotion/);
   assert.match(host, /scheduleIdleGesture/);
   assert.match(host, /"shy"/);

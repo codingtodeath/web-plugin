@@ -110,6 +110,10 @@
           </filter>
         </defs>
         <g class="pet__face" filter="url(#superweb-pet-line-glow)">
+          <g class="pet__frames">
+            <path class="pet__frame pet__frame--left" d="M14 8 C7 17 7 41 14 50" />
+            <path class="pet__frame pet__frame--right" d="M98 8 C105 17 105 41 98 50" />
+          </g>
           <g class="pet__eyes">
             <g class="pet__eye-cluster pet__eye-cluster--left">
               <rect class="pet__eye pet__eye--normal" x="18" y="22" width="17" height="5" rx="2.5" />
@@ -133,7 +137,7 @@
             <path class="pet__mouth pet__mouth--flat" d="M50 39 H62" />
           </g>
           <g class="pet__blush">
-            <path d="M10 34 L15 31 M14 37 L19 34 M93 34 L98 31 M97 37 L102 34" />
+            <path d="M16 35 L20 32 M20 38 L24 35 M88 35 L92 32 M92 38 L96 35" />
           </g>
           <g class="pet__question">
             <path d="M101 16 Q107 10 109 16 Q109 20 105 21 V24" />
