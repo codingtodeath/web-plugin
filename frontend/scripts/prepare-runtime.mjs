@@ -13,8 +13,12 @@ const runtimeFiles = entries
   .filter((entry) => entry.isFile())
   .map((entry) => entry.name)
   .filter((name) => name.endsWith(".js") && !name.endsWith(".test.js"));
+const runtimeStyles = entries
+  .filter((entry) => entry.isFile())
+  .map((entry) => entry.name)
+  .filter((name) => name === "pet-host.css");
 
-await Promise.all(runtimeFiles.map((name) => (
+await Promise.all([...runtimeFiles, ...runtimeStyles].map((name) => (
   copyFile(path.join(frontendRoot, name), path.join(runtimeDir, name))
 )));
 
@@ -26,4 +30,4 @@ await Promise.all(controllers.map(([source, target]) => (
   copyFile(path.join(frontendRoot, source), path.join(runtimeDir, target))
 )));
 
-console.log(`Prepared ${runtimeFiles.length + controllers.length} stable runtime modules for WXT.`);
+console.log(`Prepared ${runtimeFiles.length + runtimeStyles.length + controllers.length} stable runtime modules for WXT.`);

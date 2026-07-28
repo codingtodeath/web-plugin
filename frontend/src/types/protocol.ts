@@ -40,6 +40,44 @@ export interface RunState {
   pauseReason?: string | null;
 }
 
+export type PetSemanticState =
+  | "idle"
+  | "thinking"
+  | "planning"
+  | "acting"
+  | "compacting"
+  | "waiting_user"
+  | "paused"
+  | "success"
+  | "error"
+  | "sleeping";
+
+export type PetAction =
+  | "click"
+  | "type"
+  | "scroll"
+  | "navigate"
+  | "switch_tab"
+  | "note"
+  | "file"
+  | "observe";
+
+export interface PetStateMessage {
+  type: "PET_STATE_CHANGED";
+  epoch: string;
+  revision: number;
+  state: PetSemanticState;
+  action: PetAction | null;
+  sessionId: string | null;
+  tabId: number | null;
+  message: string;
+}
+
+export interface PetPlacement {
+  side: "left" | "right";
+  yRatio: number;
+}
+
 export interface PlanStep {
   id: string;
   title: string;

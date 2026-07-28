@@ -19,6 +19,55 @@
   let panelGeometryRevision = 0;
   let geometryPreviewTimer = null;
   let pendingGeometryPreview = null;
+  let petController = null;
+  let petEnabled = false;
+  let petPlacement = null;
+  let latestPetState = null;
+
+  function requestPetState() {
+    try {
+      chrome.runtime.sendMessage({ type: "PET_GET_STATE" })
+        .then((response) => {
+          if (response?.petState) {
+            latestPetState = response.petState;
+            petController?.setState(latestPetState);
+          }
+        })
+        .catch(() => {});
+    } catch {
+      // The current visual state remains usable if the extension was reloaded.
+    }
+  }
+
+  function ensurePet() {
+    if (!petEnabled || petController || !globalThis.SuperWebPetHost) return petController;
+    petController = globalThis.SuperWebPetHost.mount({
+      placement: petPlacement,
+      pageZoom,
+      onActivate() {
+        try {
+          chrome.runtime.sendMessage({ type: "PET_TOGGLE_PANEL" }).catch(() => {
+            togglePanel();
+          });
+        } catch {
+          togglePanel();
+        }
+      },
+      onPlacementChange(placement) {
+        petPlacement = placement;
+        try {
+          chrome.runtime.sendMessage({ type: "PET_PLACEMENT_CHANGED", placement }).catch(() => {});
+        } catch {
+          // Keep the local placement when the extension context is stale.
+        }
+      },
+      onRequestState: requestPetState,
+    });
+    petController?.setInactive(document.visibilityState !== "visible");
+    petController?.setInputPassthrough(panelInputPassthrough);
+    if (latestPetState) petController?.setState(latestPetState);
+    return petController;
+  }
 
   function normalizeZoom(value) {
     const zoom = Number(value);
@@ -425,6 +474,10 @@
     applyPanelPosition(host, sharedPanelPosition || defaultPanelPosition());
   });
 
+  document.addEventListener("visibilitychange", () => {
+    petController?.setInactive(document.visibilityState !== "visible");
+  });
+
   window.addEventListener("message", (event) => {
     if (event.source !== panelFrame?.contentWindow) return;
     if (event.data?.type === "SUPERWEB_CLOSE_PANEL_REQUEST") {
@@ -454,6 +507,7 @@
     const host = document.getElementById(HOST_ID);
     pageZoom = nextZoom;
     if (host) applyPanelPosition(host, sharedPanelPosition || defaultPanelPosition());
+    petController?.setPageZoom(pageZoom);
     removeSelectionAction();
   }
 
@@ -461,12 +515,16 @@
     try {
       if (message.type === "TOGGLE_PANEL") sendResponse({ open: togglePanel() });
       if (message.type === "OPEN_PANEL") {
+        petEnabled = true;
+        ensurePet();
         if (message.position) sharedPanelPosition = message.position;
         if (message.size) sharedPanelSize = message.size;
         createPanel(sharedPanelPosition);
         sendResponse({ open: true });
       }
       if (message.type === "CLOSE_PANEL") {
+        petEnabled = true;
+        ensurePet();
         removePanel();
         sendResponse({ open: false });
       }
@@ -498,7 +556,23 @@
         panelInputPassthrough = Boolean(message.enabled);
         const host = document.getElementById(HOST_ID);
         if (host) host.style.pointerEvents = panelInputPassthrough ? "none" : "auto";
+        petController?.setInputPassthrough(panelInputPassthrough);
         sendResponse({ ok: true, enabled: panelInputPassthrough });
+      }
+      if (message.type === "PET_STATE_CHANGED") {
+        latestPetState = message;
+        petEnabled = true;
+        ensurePet()?.setState(message);
+        sendResponse({ ok: true });
+      }
+      if (message.type === "SET_PET_PLACEMENT") {
+        petPlacement = message.placement || null;
+        ensurePet()?.setPlacement(petPlacement, { animate: true });
+        sendResponse({ ok: true });
+      }
+      if (message.type === "SUPERWEB_SET_PET_CAPTURE_VISIBILITY") {
+        petController?.setCaptureVisible(message.visible !== false);
+        sendResponse({ ok: true });
       }
       if (message.type === "GET_PAGE_IDENTITY") {
         sendResponse({
@@ -523,7 +597,11 @@
     }
     sharedPanelPosition = response?.position || null;
     sharedPanelSize = response?.size || null;
+    petEnabled = Boolean(response?.petEnabled);
+    petPlacement = response?.petPlacement || null;
+    latestPetState = response?.petState || null;
     setPageZoom(response?.zoomFactor);
+    ensurePet();
     if (response?.open) createPanel(sharedPanelPosition);
   }).catch(() => {});
 })();

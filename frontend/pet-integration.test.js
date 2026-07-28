@@ -1,0 +1,53 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+
+const read = (name) => fs.readFileSync(path.join(__dirname, name), "utf8");
+const host = read("pet-host.js");
+const styles = read("pet-host.css");
+const content = read("content.js");
+const background = read("background.js");
+const config = read("wxt.config.ts");
+
+test("pet runs in an AX-hidden closed shadow host", () => {
+  assert.match(host, /const HOST_ID = "superweb-pet-host"/);
+  assert.match(host, /host\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(host, /host\.attachShadow\(\{ mode: "closed" \}\)/);
+  assert.match(host, /data-superweb-ui/);
+  assert.doesNotMatch(host, /tabIndex\s*=/);
+  assert.doesNotMatch(host, /setAttribute\("role",\s*"button"\)/);
+});
+
+test("pet uses SVG, CSS state loops, WAAPI transitions and reduced motion", () => {
+  assert.match(host, /<svg class="pet__figure"/);
+  assert.match(host, /\.animate\(/);
+  assert.match(styles, /\[data-state="thinking"\]/);
+  assert.match(styles, /\[data-state="acting"\]/);
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(styles, /:host\(\[data-capture-hidden="true"\]\)/);
+});
+
+test("pet scripts load before content and stylesheet is web-accessible", () => {
+  assert.match(config, /js:\s*\["pet-state\.js", "pet-host\.js", "content\.js"\]/);
+  assert.match(config, /"pet-host\.css"/);
+});
+
+test("content mounts only after the current window is enrolled", () => {
+  assert.match(content, /petEnabled = Boolean\(response\?\.petEnabled\)/);
+  assert.match(content, /if \(!petEnabled \|\| petController/);
+  assert.match(content, /type: "PET_TOGGLE_PANEL"/);
+  assert.match(content, /type: "PET_PLACEMENT_CHANGED"/);
+  assert.match(content, /SUPERWEB_SET_PET_CAPTURE_VISIBILITY/);
+  assert.match(content, /petController\?\.setPageZoom\(pageZoom\)/);
+  assert.match(content, /petController\?\.setInputPassthrough\(panelInputPassthrough\)/);
+});
+
+test("background derives state from the run registry and keeps window isolation", () => {
+  assert.match(background, /"pet-state\.js"/);
+  assert.match(background, /SuperWebPetState\.deriveWindowState\(runs, windowId\)/);
+  assert.match(background, /chrome\.tabs\.query\(\{ windowId \}\)/);
+  assert.match(background, /SuperWebWindowSync\.isWindowSynced\(state, windowId\)/);
+  assert.match(background, /activeActionName: run\.activeActionName/);
+  assert.match(background, /compacting: Boolean\(run\.compacting\)/);
+});

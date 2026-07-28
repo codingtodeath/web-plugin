@@ -15,6 +15,7 @@ importScripts(
   "loop-detector.js",
   "stream-pacing.js",
   "semantic-history.js",
+  "pet-state.js",
 );
 
 const DEFAULT_SETTINGS = {
@@ -53,6 +54,9 @@ let clientLogRetryAfter = 0;
 let windowSyncInitPromise = null;
 let backendUrlMigrationPromise = null;
 let panelGeometryRevision = Date.now();
+const petStateEpoch = crypto.randomUUID();
+let petStateRevision = 0;
+let petBroadcastQueue = Promise.resolve();
 const tabPageContexts = new Map();
 const loggedTabUrlFallbacks = new Set();
 const loggedPanelBindingFallbacks = new Set();
@@ -73,6 +77,10 @@ async function getUIState() {
     syncedWindowIds: SuperWebWindowSync.normalizeWindowIds(saved.syncedWindowIds),
     independentGeometryTabIds: SuperWebPanelGeometry.normalizeTabIds(saved.independentGeometryTabIds),
     tabGeometries: SuperWebPanelGeometry.normalizeTabGeometries(saved.tabGeometries),
+    petPlacement: {
+      side: saved.petPlacement?.side === "left" ? "left" : "right",
+      yRatio: Math.min(1, Math.max(0, Number(saved.petPlacement?.yRatio) || 0.72)),
+    },
   };
 }
 
@@ -280,6 +288,70 @@ function syncPanelGeometryToTab(tabId) {
 
 function broadcastToExtensionPages(message) {
   chrome.runtime.sendMessage(message).catch(() => {});
+}
+
+function petMessage(state, overrides = {}) {
+  return {
+    type: "PET_STATE_CHANGED",
+    epoch: petStateEpoch,
+    revision: ++petStateRevision,
+    state: state?.state || "idle",
+    action: state?.action || null,
+    sessionId: state?.sessionId || null,
+    tabId: state?.tabId || null,
+    message: "",
+    ...overrides,
+  };
+}
+
+function currentPetStateForWindow(windowId, runs = allAgentRuns()) {
+  return SuperWebPetState.deriveWindowState(runs, windowId);
+}
+
+async function sendPetMessageToWindow(windowId, message = null) {
+  if (!Number.isInteger(windowId)) return;
+  const state = await getUIState();
+  if (!SuperWebWindowSync.isWindowSynced(state, windowId)) return;
+  const tabs = await chrome.tabs.query({ windowId });
+  const payload = message || petMessage(currentPetStateForWindow(windowId));
+  await Promise.all(tabs
+    .filter((tab) => Number.isInteger(tab.id))
+    .map((tab) => chrome.tabs.sendMessage(tab.id, payload).catch(() => {})));
+}
+
+function queuePetBroadcast(delivery) {
+  const task = petBroadcastQueue.then(delivery);
+  petBroadcastQueue = task.catch(() => {});
+  return task;
+}
+
+function broadcastPetStates(runs = liveRunSummaries()) {
+  const snapshots = structuredClone(runs);
+  return queuePetBroadcast(async () => {
+    const state = await getUIState();
+    await Promise.all(state.syncedWindowIds.map((windowId) => (
+      sendPetMessageToWindow(windowId, petMessage(currentPetStateForWindow(windowId, snapshots)))
+    )));
+  });
+}
+
+function broadcastPetTerminal(run, eventType) {
+  if (!Number.isInteger(run?.scopeWindowId)) return;
+  const terminal = eventType === "error"
+    ? { state: "error", message: "任务遇到问题" }
+    : eventType === "plan_ready"
+      ? { state: "waiting_user", message: "计划准备好了，等你确认" }
+      : eventType === "completed"
+        ? { state: "success", message: "任务完成了" }
+        : eventType === "paused"
+          ? { state: "paused", message: "任务已暂停" }
+          : null;
+  if (!terminal) return;
+  void queuePetBroadcast(() => sendPetMessageToWindow(run.scopeWindowId, petMessage({
+    ...terminal,
+    sessionId: run.sessionId,
+    tabId: run.tabId,
+  }))).catch(() => {});
 }
 
 function broadcastSessionDataChanged(sessionId, options = {}) {
@@ -1544,7 +1616,10 @@ chrome.action.onClicked.addListener(async (tab) => {
         });
       } catch {
       // 扩展刚安装或重新加载后，已打开的页面可能还没有内容脚本。
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ["pet-state.js", "pet-host.js", "content.js"],
+        });
       }
     }
     const state = await updateUIState((latest) => SuperWebWindowSync.clickTransition(latest, tab.windowId));
@@ -2914,6 +2989,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           tabId: sender.tab.id,
           zoomFactor,
           independentGeometry: SuperWebPanelGeometry.isIndependent(state, sender.tab.id),
+          petEnabled: SuperWebWindowSync.isWindowSynced(state, sender.tab.windowId),
+          petPlacement: state.petPlacement,
+          petState: petMessage(currentPetStateForWindow(sender.tab.windowId)),
         });
       })
       .catch(() => sendResponse({ open: false, position: null, size: null, tabId: sender.tab.id, zoomFactor: 1 }));
@@ -2942,6 +3020,45 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             independentGeometry: SuperWebPanelGeometry.isIndependent(uiState, tabId),
           },
         });
+      })
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "PET_GET_STATE") {
+    const windowId = sender.tab?.windowId;
+    sendResponse({
+      ok: Number.isInteger(windowId),
+      petState: Number.isInteger(windowId) ? petMessage(currentPetStateForWindow(windowId)) : null,
+    });
+    return false;
+  }
+
+  if (message.type === "PET_TOGGLE_PANEL") {
+    const tab = sender.tab;
+    if (!Number.isInteger(tab?.id) || !Number.isInteger(tab?.windowId)) {
+      sendResponse({ ok: false, error: "无法确定桌宠所在标签页" });
+      return false;
+    }
+    const toggle = async () => {
+      await ensureWindowSyncInitialized();
+      const state = await updateUIState((current) => SuperWebWindowSync.clickTransition(current, tab.windowId));
+      await broadcastPanelVisibility(state, state.open ? null : tab.id);
+      return SuperWebWindowSync.isPanelOpenInWindow(state, tab.windowId);
+    };
+    toggle()
+      .then((open) => sendResponse({ ok: true, open }))
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "PET_PLACEMENT_CHANGED") {
+    const side = message.placement?.side === "left" ? "left" : "right";
+    const yRatio = Math.min(1, Math.max(0, Number(message.placement?.yRatio) || 0.72));
+    updateUIState((current) => ({ ...current, petPlacement: { side, yRatio } }))
+      .then(async () => {
+        await broadcastToTabs({ type: "SET_PET_PLACEMENT", placement: { side, yRatio } });
+        sendResponse({ ok: true });
       })
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -3288,11 +3405,16 @@ function liveRunSummaries() {
       backgroundExecution: Boolean(run.backgroundExecution),
       crossTabExecution: Boolean(run.crossTabExecution),
       scopeWindowId: Number.isInteger(run.scopeWindowId) ? run.scopeWindowId : null,
+      actionInProgress: Boolean(run.actionInProgress),
+      activeActionName: run.activeActionName || null,
+      compacting: Boolean(run.compacting),
     }));
 }
 
 function broadcastRunStates() {
-  broadcastToExtensionPages({ type: "UI_RUN_STATES_CHANGED", runs: liveRunSummaries() });
+  const runs = liveRunSummaries();
+  broadcastToExtensionPages({ type: "UI_RUN_STATES_CHANGED", runs });
+  void broadcastPetStates(runs).catch(() => {});
 }
 
 function refreshAgentKeepAlive() {
@@ -3337,6 +3459,7 @@ function appendRunEventHistory(run, event) {
 
 function finishRunDelivery(run, event) {
   if (!["completed", "plan_ready", "error", "cancelled", "paused"].includes(event.type)) return;
+  broadcastPetTerminal(run, event.type);
   if (event.type === "paused") {
     run.paused = true;
   } else {
@@ -3581,6 +3704,8 @@ async function handleRunEvent(run, event) {
     run.actionInProgress = false;
     run.activeActionName = null;
   }
+  if (event.type === "context_compaction_started") run.compacting = true;
+  if (event.type === "context_compaction_completed") run.compacting = false;
   if (event.type === "stream_started" && event.runId) {
     run.runId = event.runId;
     void reportClientLog("info", "agent_run_stream_started", "Agent 后端执行流已建立", {
@@ -3600,6 +3725,15 @@ async function handleRunEvent(run, event) {
   if (event.type === "tab_changed") {
     if (event.agent_switch) await switchRunExecutionTab(run, event.tab_id);
     else await transferRunToTab(run, event.tab_id);
+  }
+  if ([
+    "action_started",
+    "action_completed",
+    "planning_started",
+    "context_compaction_started",
+    "context_compaction_completed",
+  ].includes(event.type)) {
+    broadcastRunStates();
   }
 }
 
@@ -3687,6 +3821,7 @@ async function startAgentRun(port, tabId, message) {
     executionState: restoreExecutionWindow ? normalizeExecutionState(pauseContext.executionState) : null,
     actionInProgress: false,
     activeActionName: null,
+    compacting: false,
     pendingTargetTabId: null,
     navigationGuardUntil: 0,
     handoffPauseLogged: false,
