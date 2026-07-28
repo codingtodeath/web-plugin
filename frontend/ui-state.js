@@ -54,12 +54,60 @@
     return !target || target === normalizeSessionId(activeSessionId);
   }
 
+  function normalizeTaskPreferences(value) {
+    const actionMode = ["ask", "action", "plan"].includes(value?.actionMode)
+      ? value.actionMode
+      : "action";
+    return {
+      actionMode,
+      crossTabExecution: actionMode !== "ask" && Boolean(value?.crossTabExecution),
+    };
+  }
+
+  function normalizeTaskPreferencesByWindow(value) {
+    const entries = Object.entries(value && typeof value === "object" ? value : {})
+      .filter(([windowId]) => Number.isInteger(Number(windowId)))
+      .slice(-32)
+      .map(([windowId, preferences]) => [String(Number(windowId)), normalizeTaskPreferences(preferences)]);
+    return Object.fromEntries(entries);
+  }
+
+  function taskPreferencesForWindow(state, windowId) {
+    const normalizedWindowId = Number(windowId);
+    if (!Number.isInteger(normalizedWindowId)) return normalizeTaskPreferences(null);
+    const byWindow = normalizeTaskPreferencesByWindow(state?.taskPreferencesByWindow);
+    return normalizeTaskPreferences(byWindow[String(normalizedWindowId)]);
+  }
+
+  function updateTaskPreferencesForWindow(state, windowId, preferences) {
+    const normalizedWindowId = Number(windowId);
+    if (!Number.isInteger(normalizedWindowId)) return state;
+    return {
+      ...state,
+      taskPreferencesByWindow: {
+        ...normalizeTaskPreferencesByWindow(state?.taskPreferencesByWindow),
+        [String(normalizedWindowId)]: normalizeTaskPreferences(preferences),
+      },
+    };
+  }
+
+  function removeTaskPreferencesForWindow(state, windowId) {
+    const byWindow = normalizeTaskPreferencesByWindow(state?.taskPreferencesByWindow);
+    delete byWindow[String(Number(windowId))];
+    return { ...state, taskPreferencesByWindow: byWindow };
+  }
+
   const api = {
     clearSessionFocus,
     visibleUserMessageText,
     sessionTaskStatus,
     tabHasOtherRunningSession,
     shouldRenderRunEvent,
+    normalizeTaskPreferences,
+    normalizeTaskPreferencesByWindow,
+    taskPreferencesForWindow,
+    updateTaskPreferencesForWindow,
+    removeTaskPreferencesForWindow,
   };
   scope.SuperWebUIState = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
