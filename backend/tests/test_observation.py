@@ -83,12 +83,15 @@ def test_pet_expression_requires_a_supported_expression() -> None:
     with pytest.raises(ValueError, match="requires expression"):
         BrowserAction.model_validate({"name": "pet_expression"})
     with pytest.raises(ValidationError):
-        BrowserAction.model_validate({"name": "pet_expression", "expression": "dance"})
+        BrowserAction.model_validate({"name": "pet_expression", "expression": "moonwalk"})
     action = BrowserAction.model_validate(
         {"name": "pet_expression", "expression": "wink", "duration_ms": 900}
     )
     assert action.expression == "wink"
     assert action.duration_ms == 900
+    assert BrowserAction.model_validate(
+        {"name": "pet_expression", "expression": "dance"}
+    ).expression == "dance"
 
 
 def test_soft_node_limit_never_drops_actionable_refs() -> None:

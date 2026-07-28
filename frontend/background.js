@@ -51,6 +51,10 @@ const WORKSPACE_ACTION_NAMES = new Set([
 const PET_EXPRESSIONS = new Set([
   "neutral", "happy", "shy", "blink", "wink", "curious",
   "excited", "surprised", "sad", "sleepy", "determined",
+  "love", "cheer", "wave", "hug", "pout", "angry", "cry",
+  "panic", "smug", "confused", "proud", "sparkly", "laugh",
+  "nervous", "celebrate", "peek", "dance", "apologize",
+  "thinking", "cat", "kiss",
 ]);
 let uiStateQueue = Promise.resolve();
 let clientLogQueue = Promise.resolve();
@@ -728,6 +732,12 @@ async function executePetExpressionAction(windowId, action, tabId = null) {
     neutral: "平静", happy: "开心", shy: "害羞", blink: "眨眼", wink: "Wink",
     curious: "好奇", excited: "兴奋", surprised: "惊讶", sad: "难过",
     sleepy: "困倦", determined: "认真",
+    love: "喜欢", cheer: "加油", wave: "挥手", hug: "拥抱",
+    pout: "撅嘴", angry: "生气", cry: "哭哭", panic: "慌张",
+    smug: "得意", confused: "困惑", proud: "骄傲", sparkly: "闪亮",
+    laugh: "大笑", nervous: "紧张", celebrate: "庆祝", peek: "探头",
+    dance: "跳舞", apologize: "道歉", thinking: "思考",
+    cat: "猫猫", kiss: "亲亲",
   };
   await queuePetBroadcast(() => sendPetMessageToWindow(resolvedWindowId, {
     type: "PET_PLAY_EXPRESSION",

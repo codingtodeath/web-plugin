@@ -74,7 +74,28 @@ export type PetExpression =
   | "surprised"
   | "sad"
   | "sleepy"
-  | "determined";
+  | "determined"
+  | "love"
+  | "cheer"
+  | "wave"
+  | "hug"
+  | "pout"
+  | "angry"
+  | "cry"
+  | "panic"
+  | "smug"
+  | "confused"
+  | "proud"
+  | "sparkly"
+  | "laugh"
+  | "nervous"
+  | "celebrate"
+  | "peek"
+  | "dance"
+  | "apologize"
+  | "thinking"
+  | "cat"
+  | "kiss";
 
 export interface PetStateMessage {
   type: "PET_STATE_CHANGED";

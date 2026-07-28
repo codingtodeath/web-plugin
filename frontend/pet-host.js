@@ -18,18 +18,50 @@
     "sad",
     "sleepy",
     "determined",
+    "love",
+    "cheer",
+    "wave",
+    "hug",
+    "pout",
+    "angry",
+    "cry",
+    "panic",
+    "smug",
+    "confused",
+    "proud",
+    "sparkly",
+    "laugh",
+    "nervous",
+    "celebrate",
+    "peek",
+    "dance",
+    "apologize",
+    "thinking",
+    "cat",
+    "kiss",
   ]);
   const STATE_EXPRESSIONS = {
     idle: "neutral",
     thinking: "curious",
-    planning: "curious",
+    planning: "thinking",
     acting: "determined",
     compacting: "blink",
     waiting_user: "surprised",
     paused: "sleepy",
-    success: "excited",
+    success: "celebrate",
     error: "sad",
     sleeping: "sleepy",
+  };
+  const ACTION_EXPRESSIONS = {
+    click: "curious",
+    type: "determined",
+    scroll: "surprised",
+    navigate: "excited",
+    switch_tab: "curious",
+    note: "thinking",
+    file: "proud",
+    expression: "happy",
+    observe: "curious",
   };
 
   function clamp(value, min, max) {
@@ -101,7 +133,7 @@
         <defs>
           <filter id="superweb-pet-line-glow" x="-45%" y="-90%" width="190%" height="280%">
             <feGaussianBlur stdDeviation="1.35" result="blur" />
-            <feFlood flood-color="#58ddff" flood-opacity=".62" result="color" />
+            <feFlood class="pet__glow-source" flood-color="#58ddff" flood-opacity=".62" result="color" />
             <feComposite in="color" in2="blur" operator="in" result="glow" />
             <feMerge>
               <feMergeNode in="glow" />
@@ -120,12 +152,16 @@
               <path class="pet__eye pet__eye--closed" d="M18 25 H35" />
               <path class="pet__eye pet__eye--happy" d="M18 27 Q26.5 18.5 35 27" />
               <path class="pet__eye pet__eye--determined" d="M18 22 L35 27" />
+              <circle class="pet__eye pet__eye--wide" cx="26.5" cy="24.5" r="4.6" />
+              <path class="pet__eye pet__eye--heart" d="M26.5 29 C22 25 18.5 22.5 20.5 19.5 C22 17.2 25 18.2 26.5 20.5 C28 18.2 31 17.2 32.5 19.5 C34.5 22.5 31 25 26.5 29 Z" />
             </g>
             <g class="pet__eye-cluster pet__eye-cluster--right">
               <rect class="pet__eye pet__eye--normal" x="77" y="22" width="17" height="5" rx="2.5" />
               <path class="pet__eye pet__eye--closed" d="M77 25 H94" />
               <path class="pet__eye pet__eye--happy" d="M77 27 Q85.5 18.5 94 27" />
               <path class="pet__eye pet__eye--determined" d="M77 27 L94 22" />
+              <circle class="pet__eye pet__eye--wide" cx="85.5" cy="24.5" r="4.6" />
+              <path class="pet__eye pet__eye--heart" d="M85.5 29 C81 25 77.5 22.5 79.5 19.5 C81 17.2 84 18.2 85.5 20.5 C87 18.2 90 17.2 91.5 19.5 C93.5 22.5 90 25 85.5 29 Z" />
             </g>
           </g>
           <g class="pet__mouths">
@@ -135,6 +171,10 @@
             <path class="pet__mouth pet__mouth--small" d="M52 39 Q56 35 60 39 Q56 43 52 39 Z" />
             <path class="pet__mouth pet__mouth--sad" d="M48 42 Q56 34 64 42" />
             <path class="pet__mouth pet__mouth--flat" d="M50 39 H62" />
+            <path class="pet__mouth pet__mouth--laugh" d="M45 36 Q56 51 67 36 Q56 43 45 36 Z" />
+            <path class="pet__mouth pet__mouth--cat" d="M48 38 Q52 42 56 38 Q60 42 64 38" />
+            <path class="pet__mouth pet__mouth--kiss" d="M52 37 L60 41 M60 37 L52 41" />
+            <path class="pet__mouth pet__mouth--panic" d="M47 40 Q51 34 55 40 Q59 46 65 38" />
           </g>
           <g class="pet__blush">
             <path d="M16 35 L20 32 M20 38 L24 35 M88 35 L92 32 M92 38 L96 35" />
@@ -145,6 +185,57 @@
           </g>
           <g class="pet__excitement">
             <path d="M8 18 L13 14 M99 14 L104 18 M7 24 H12 M100 24 H105" />
+          </g>
+          <g class="pet__tears">
+            <path d="M23 30 C19 36 20 41 23 42 C26 41 27 36 23 30 Z M89 30 C85 36 86 41 89 42 C92 41 93 36 89 30 Z" />
+          </g>
+          <g class="pet__sweat">
+            <path d="M100 15 C96 21 97 25 100 26 C103 25 104 21 100 15 Z" />
+          </g>
+          <g class="pet__heart">
+            <path d="M56 14 C49 8 43 12 45 17 C47 21 52 24 56 27 C60 24 65 21 67 17 C69 12 63 8 56 14 Z" />
+          </g>
+          <g class="pet__anger">
+            <path d="M96 14 L101 9 M101 14 L106 9 M96 9 L101 14 M101 9 L106 14" />
+          </g>
+          <g class="pet__sparkles">
+            <path d="M9 12 V18 M6 15 H12 M102 34 V42 M98 38 H106" />
+          </g>
+          <g class="pet__hands">
+            <g class="pet__hand pet__hand--left">
+              <path d="M13 39 Q7 37 6 31 M7 35 L3 32 M8 32 L5 28 M11 31 L10 27" />
+            </g>
+            <g class="pet__hand pet__hand--right">
+              <path d="M99 39 Q105 37 106 31 M105 35 L109 32 M104 32 L107 28 M101 31 L102 27" />
+            </g>
+          </g>
+          <g class="pet__thought-dots">
+            <circle cx="100" cy="13" r="1.2" />
+            <circle cx="105" cy="9" r="1.7" />
+            <circle cx="111" cy="5" r="2.2" />
+          </g>
+          <g class="pet__action-symbols">
+            <g class="pet__action-symbol pet__action-symbol--click">
+              <circle cx="56" cy="8" r="3.3" /><path d="M56 1 V4 M56 12 V15 M49 8 H52 M60 8 H63" />
+            </g>
+            <g class="pet__action-symbol pet__action-symbol--type">
+              <path d="M48 8 H52 M55 8 H59 M62 8 H66" />
+            </g>
+            <g class="pet__action-symbol pet__action-symbol--scroll">
+              <path d="M51 7 L56 12 L61 7 M51 12 L56 17 L61 12" />
+            </g>
+            <g class="pet__action-symbol pet__action-symbol--navigate">
+              <path d="M48 11 H63 M59 7 L63 11 L59 15" />
+            </g>
+            <g class="pet__action-symbol pet__action-symbol--switch-tab">
+              <rect x="49" y="5" width="11" height="8" rx="1" /><rect x="54" y="8" width="11" height="8" rx="1" />
+            </g>
+            <g class="pet__action-symbol pet__action-symbol--note">
+              <path d="M50 14 L61 3 L65 7 L54 18 L49 19 Z" />
+            </g>
+            <g class="pet__action-symbol pet__action-symbol--file">
+              <path d="M50 3 H60 L65 8 V18 H50 Z M60 3 V8 H65" />
+            </g>
           </g>
         </g>
       </svg>`;
@@ -212,8 +303,16 @@
       }, duration);
     }
 
+    function expressionForState(state, action) {
+      const normalizedState = PetState.normalizeState(state);
+      if (normalizedState === "acting") {
+        return ACTION_EXPRESSIONS[PetState.normalizeAction(action)] || "determined";
+      }
+      return STATE_EXPRESSIONS[normalizedState] || "neutral";
+    }
+
     function baseExpression() {
-      return STATE_EXPRESSIONS[PetState.normalizeState(semanticState.state)] || "neutral";
+      return expressionForState(semanticState.state, semanticState.action);
     }
 
     function applyExpression(expression) {
@@ -280,7 +379,7 @@
         ], { duration: Math.min(duration, 980), easing: "ease-in-out" }, "shy");
         return;
       }
-      if (["happy", "excited"].includes(expression)) {
+      if (["happy", "excited", "cheer", "laugh", "celebrate", "dance"].includes(expression)) {
         animatePart(face, [
           { transform: "translateY(0) scale(1)", offset: 0 },
           { transform: "translateY(-1px) scale(1.02,.98)", offset: .16 },
@@ -289,6 +388,18 @@
           { transform: "translateY(-3px) scale(.99,1.02)", offset: .68 },
           { transform: "translateY(0) scale(1)", offset: 1 },
         ], { duration: Math.min(duration, 920), easing: "cubic-bezier(.2,.8,.25,1)" }, "happy");
+        return;
+      }
+      if (["panic", "nervous", "angry"].includes(expression)) {
+        animatePart(face, [
+          { transform: "translateX(0)", offset: 0 },
+          { transform: "translateX(-2px) rotate(-1deg)", offset: .16 },
+          { transform: "translateX(2px) rotate(1deg)", offset: .32 },
+          { transform: "translateX(-1.5px) rotate(-.8deg)", offset: .48 },
+          { transform: "translateX(1.5px) rotate(.8deg)", offset: .64 },
+          { transform: "translateX(-.6px)", offset: .82 },
+          { transform: "translateX(0)", offset: 1 },
+        ], { duration: Math.min(duration, 680), easing: "linear" }, "nervous");
         return;
       }
       animatePart(face, [
@@ -306,11 +417,14 @@
       idleGestureTimer = setTimeout(() => {
         if (destroyed || inactive || semanticState.state !== "idle") return;
         idleGestureCount += 1;
-        const specials = ["wink", "shy", "curious", "happy"];
-        const expression = idleGestureCount % 4 === 0
+        const specials = [
+          "wink", "shy", "curious", "happy", "wave",
+          "cat", "sparkly", "peek", "smug", "dance",
+        ];
+        const expression = idleGestureCount % 3 === 0
           ? specials[Math.floor(Math.random() * specials.length)]
           : "blink";
-        const duration = expression === "blink" ? 220 : 900 + Math.round(Math.random() * 420);
+        const duration = expression === "blink" ? 220 : 950 + Math.round(Math.random() * 650);
         playExpression(expression, { duration, source: "idle" });
       }, delay);
     }
@@ -391,7 +505,7 @@
       if (["error", "waiting_user", "paused", "success", "sleeping"].includes(state)) {
         clearExpressionOverride();
       } else if (Date.now() >= expressionLockUntil) {
-        applyExpression(STATE_EXPRESSIONS[state] || "neutral");
+        applyExpression(expressionForState(state, action));
       }
       if (changed) playTransition(state);
       if (announce && changed) showCaption(["error", "waiting_user", "paused"].includes(state) ? 4200 : 1700);

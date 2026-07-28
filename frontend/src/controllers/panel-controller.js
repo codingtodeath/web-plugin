@@ -833,6 +833,12 @@ function actionDescription(action) {
       neutral: "平静", happy: "开心", shy: "害羞", blink: "眨眼", wink: "Wink",
       curious: "好奇", excited: "兴奋", surprised: "惊讶", sad: "难过",
       sleepy: "困倦", determined: "认真",
+      love: "喜欢", cheer: "加油", wave: "挥手", hug: "拥抱",
+      pout: "撅嘴", angry: "生气", cry: "哭哭", panic: "慌张",
+      smug: "得意", confused: "困惑", proud: "骄傲", sparkly: "闪亮",
+      laugh: "大笑", nervous: "紧张", celebrate: "庆祝", peek: "探头",
+      dance: "跳舞", apologize: "道歉", thinking: "思考",
+      cat: "猫猫", kiss: "亲亲",
     };
     return `机器人做出${labels[action.expression] || "互动"}表情`;
   }

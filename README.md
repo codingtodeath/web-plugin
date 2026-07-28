@@ -106,7 +106,7 @@ flowchart LR
 
 滚动是例外操作，不是常规阅读方式。它采用可恢复额度：只有观察到足够多且此前未出现的新语义节点时才恢复；连续滚动没有产生有效语义变化时会被禁用，避免滚动循环。
 
-`pet_expression` 是窗口内的本地 UI 动作，支持 `neutral`、`happy`、`shy`、`blink`、`wink`、`curious`、`excited`、`surprised`、`sad`、`sleepy` 和 `determined`。它不使用页面 `ref`，不重新采集可访问性树，也不会改变网页动作批次的页面指纹。提示词会限制模型只在用户明确要求互动或表达情绪时调用，避免干扰正常网页任务。
+`pet_expression` 是窗口内的本地 UI 动作，目前支持 32 种表情与动作：`neutral`、`happy`、`shy`、`blink`、`wink`、`curious`、`excited`、`surprised`、`sad`、`sleepy`、`determined`、`love`、`cheer`、`wave`、`hug`、`pout`、`angry`、`cry`、`panic`、`smug`、`confused`、`proud`、`sparkly`、`laugh`、`nervous`、`celebrate`、`peek`、`dance`、`apologize`、`thinking`、`cat` 和 `kiss`。它不使用页面 `ref`，不重新采集可访问性树，也不会改变网页动作批次的页面指纹。提示词会限制模型只在用户明确要求互动或表达情绪时调用，避免干扰正常网页任务。
 
 ## 目录结构
 

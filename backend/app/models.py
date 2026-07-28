@@ -103,6 +103,10 @@ class BrowserAction(BaseModel):
     expression: Literal[
         "neutral", "happy", "shy", "blink", "wink", "curious",
         "excited", "surprised", "sad", "sleepy", "determined",
+        "love", "cheer", "wave", "hug", "pout", "angry", "cry",
+        "panic", "smug", "confused", "proud", "sparkly", "laugh",
+        "nervous", "celebrate", "peek", "dance", "apologize",
+        "thinking", "cat", "kiss",
     ] | None = None
     duration_ms: int | None = Field(default=None, ge=180, le=5_000)
 

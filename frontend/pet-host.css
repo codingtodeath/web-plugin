@@ -60,10 +60,28 @@
   animation: pet-idle-float 3.8s cubic-bezier(.44, 0, .56, 1) infinite;
 }
 
+.pet__glow-source {
+  flood-color: var(--pet-line);
+}
+
+.pet__frames {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-frame-drift 4.3s ease-in-out infinite;
+}
+
 .pet__eye-cluster,
 .pet__eyes {
   transform-box: fill-box;
   transform-origin: center;
+}
+
+.pet__eye-cluster--left {
+  animation: pet-eye-left-drift 3.2s ease-in-out infinite;
+}
+
+.pet__eye-cluster--right {
+  animation: pet-eye-right-drift 3.55s -.7s ease-in-out infinite;
 }
 
 .pet__frame {
@@ -114,9 +132,26 @@
 
 .pet__eye--closed,
 .pet__eye--happy,
-.pet__eye--determined {
+.pet__eye--determined,
+.pet__eye--wide,
+.pet__eye--heart {
   fill: none;
   opacity: 0;
+}
+
+.pet__eye--wide {
+  fill: var(--pet-line-hot);
+}
+
+.pet__eye--heart {
+  fill: var(--pet-line-hot);
+  stroke-width: .8;
+}
+
+.pet__mouths {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pet-mouth-drift 3.7s -.4s ease-in-out infinite;
 }
 
 .pet__mouth {
@@ -132,7 +167,15 @@
 
 .pet__blush,
 .pet__question,
-.pet__excitement {
+.pet__excitement,
+.pet__tears,
+.pet__sweat,
+.pet__heart,
+.pet__anger,
+.pet__sparkles,
+.pet__hand,
+.pet__thought-dots,
+.pet__action-symbol {
   fill: none;
   stroke: var(--pet-line);
   stroke-width: 1.55;
@@ -149,6 +192,52 @@
 .pet__question circle {
   fill: var(--pet-line);
   stroke: none;
+}
+
+.pet__tears,
+.pet__sweat {
+  fill: var(--pet-line);
+  stroke-width: .7;
+}
+
+.pet__heart {
+  fill: var(--pet-blush);
+  stroke: var(--pet-blush);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pet__anger {
+  stroke: #ff745f;
+}
+
+.pet__sparkles {
+  stroke: var(--pet-line-hot);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pet__hand {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.pet__thought-dots circle {
+  fill: var(--pet-line);
+  stroke: none;
+}
+
+.pet__action-symbol {
+  stroke: var(--pet-line-hot);
+  stroke-width: 1.35;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pet__action-symbol circle,
+.pet__action-symbol rect {
+  fill: none;
+  stroke: inherit;
 }
 
 .pet[data-expression="blink"] .pet__eye--normal,
@@ -189,6 +278,78 @@
   opacity: 1;
 }
 
+.pet[data-expression="surprised"] .pet__eye--normal,
+.pet[data-expression="panic"] .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="surprised"] .pet__eye--wide,
+.pet[data-expression="panic"] .pet__eye--wide {
+  opacity: 1;
+}
+
+.pet[data-expression="love"] .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="love"] .pet__eye--heart {
+  opacity: 1;
+}
+
+.pet[data-expression="cheer"] .pet__eye--normal,
+.pet[data-expression="hug"] .pet__eye--normal,
+.pet[data-expression="proud"] .pet__eye--normal,
+.pet[data-expression="laugh"] .pet__eye--normal,
+.pet[data-expression="celebrate"] .pet__eye--normal,
+.pet[data-expression="dance"] .pet__eye--normal,
+.pet[data-expression="apologize"] .pet__eye--normal,
+.pet[data-expression="kiss"] .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="cheer"] .pet__eye--happy,
+.pet[data-expression="hug"] .pet__eye--happy,
+.pet[data-expression="proud"] .pet__eye--happy,
+.pet[data-expression="laugh"] .pet__eye--happy,
+.pet[data-expression="celebrate"] .pet__eye--happy,
+.pet[data-expression="dance"] .pet__eye--happy,
+.pet[data-expression="apologize"] .pet__eye--closed,
+.pet[data-expression="kiss"] .pet__eye--closed {
+  opacity: 1;
+}
+
+.pet[data-expression="angry"] .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="angry"] .pet__eye--determined {
+  opacity: 1;
+}
+
+.pet[data-expression="cry"] .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="cry"] .pet__eye--closed {
+  opacity: 1;
+}
+
+.pet[data-expression="smug"] .pet__eye-cluster--right .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="smug"] .pet__eye-cluster--right .pet__eye--closed {
+  opacity: 1;
+}
+
+.pet[data-expression="confused"] .pet__eye-cluster--right .pet__eye--normal {
+  opacity: 0;
+}
+
+.pet[data-expression="confused"] .pet__eye-cluster--right .pet__eye--happy {
+  opacity: 1;
+}
+
 .pet[data-expression="neutral"] .pet__mouth--neutral,
 .pet[data-expression="curious"] .pet__mouth--neutral,
 .pet[data-expression="wink"] .pet__mouth--neutral,
@@ -197,7 +358,14 @@
 }
 
 .pet[data-expression="happy"] .pet__mouth--happy,
-.pet[data-expression="excited"] .pet__mouth--happy {
+.pet[data-expression="excited"] .pet__mouth--happy,
+.pet[data-expression="love"] .pet__mouth--happy,
+.pet[data-expression="wave"] .pet__mouth--happy,
+.pet[data-expression="hug"] .pet__mouth--happy,
+.pet[data-expression="proud"] .pet__mouth--happy,
+.pet[data-expression="sparkly"] .pet__mouth--happy,
+.pet[data-expression="celebrate"] .pet__mouth--happy,
+.pet[data-expression="dance"] .pet__mouth--happy {
   opacity: 1;
 }
 
@@ -209,7 +377,21 @@
 .pet[data-expression="surprised"] .pet__mouth--small,
 .pet[data-expression="sad"] .pet__mouth--sad,
 .pet[data-expression="sleepy"] .pet__mouth--flat,
-.pet[data-expression="determined"] .pet__mouth--flat {
+.pet[data-expression="determined"] .pet__mouth--flat,
+.pet[data-expression="thinking"] .pet__mouth--flat,
+.pet[data-expression="smug"] .pet__mouth--flat,
+.pet[data-expression="pout"] .pet__mouth--sad,
+.pet[data-expression="angry"] .pet__mouth--panic,
+.pet[data-expression="cry"] .pet__mouth--sad,
+.pet[data-expression="panic"] .pet__mouth--panic,
+.pet[data-expression="confused"] .pet__mouth--small,
+.pet[data-expression="nervous"] .pet__mouth--panic,
+.pet[data-expression="peek"] .pet__mouth--small,
+.pet[data-expression="apologize"] .pet__mouth--small,
+.pet[data-expression="laugh"] .pet__mouth--laugh,
+.pet[data-expression="cheer"] .pet__mouth--laugh,
+.pet[data-expression="cat"] .pet__mouth--cat,
+.pet[data-expression="kiss"] .pet__mouth--kiss {
   opacity: 1;
 }
 
@@ -221,6 +403,115 @@
 .pet[data-expression="excited"] .pet__excitement {
   opacity: .92;
   animation: pet-signal-pulse 420ms ease-in-out infinite alternate;
+}
+
+.pet[data-expression="cheer"] .pet__excitement,
+.pet[data-expression="celebrate"] .pet__excitement,
+.pet[data-expression="dance"] .pet__excitement {
+  opacity: .96;
+  animation: pet-signal-pulse 420ms ease-in-out infinite alternate;
+}
+
+.pet[data-expression="cry"] .pet__tears {
+  opacity: .9;
+  animation: pet-tears 920ms ease-in infinite;
+}
+
+.pet[data-expression="panic"] .pet__sweat,
+.pet[data-expression="nervous"] .pet__sweat {
+  opacity: .88;
+  animation: pet-sweat 760ms ease-in-out infinite;
+}
+
+.pet[data-expression="love"] .pet__heart,
+.pet[data-expression="kiss"] .pet__heart {
+  opacity: .94;
+  animation: pet-heartbeat 760ms ease-in-out infinite;
+}
+
+.pet[data-expression="angry"] .pet__anger {
+  opacity: .95;
+  animation: pet-anger-pop 540ms steps(3, end) infinite;
+}
+
+.pet[data-expression="sparkly"] .pet__sparkles,
+.pet[data-expression="proud"] .pet__sparkles,
+.pet[data-expression="celebrate"] .pet__sparkles {
+  opacity: .96;
+  animation: pet-sparkle 880ms ease-in-out infinite alternate;
+}
+
+.pet[data-expression="thinking"] .pet__thought-dots {
+  opacity: .82;
+  animation: pet-thought 1.25s ease-in-out infinite;
+}
+
+.pet[data-expression="wave"] .pet__hand--right,
+.pet[data-expression="hug"] .pet__hand,
+.pet[data-expression="cheer"] .pet__hand,
+.pet[data-expression="love"] .pet__hand,
+.pet[data-expression="peek"] .pet__hand,
+.pet[data-expression="dance"] .pet__hand,
+.pet[data-expression="apologize"] .pet__hand,
+.pet[data-expression="shy"] .pet__hand,
+.pet[data-expression="celebrate"] .pet__hand {
+  opacity: 1;
+}
+
+.pet[data-expression="wave"] .pet__hand--right {
+  animation: pet-wave 620ms ease-in-out infinite alternate;
+}
+
+.pet[data-expression="hug"] .pet__hand--left,
+.pet[data-expression="love"] .pet__hand--left {
+  transform: translate(17px, 3px) rotate(28deg);
+}
+
+.pet[data-expression="hug"] .pet__hand--right,
+.pet[data-expression="love"] .pet__hand--right {
+  transform: translate(-17px, 3px) rotate(-28deg);
+}
+
+.pet[data-expression="cheer"] .pet__hand--left,
+.pet[data-expression="celebrate"] .pet__hand--left {
+  animation: pet-cheer-left 560ms ease-in-out infinite alternate;
+}
+
+.pet[data-expression="cheer"] .pet__hand--right,
+.pet[data-expression="celebrate"] .pet__hand--right {
+  animation: pet-cheer-right 560ms -.18s ease-in-out infinite alternate;
+}
+
+.pet[data-expression="peek"] .pet__hand--left {
+  transform: translate(17px, -8px) rotate(18deg);
+}
+
+.pet[data-expression="peek"] .pet__hand--right {
+  transform: translate(-17px, -8px) rotate(-18deg);
+}
+
+.pet[data-expression="apologize"] .pet__hand--left {
+  transform: translate(35px, 8px) rotate(62deg);
+}
+
+.pet[data-expression="apologize"] .pet__hand--right {
+  transform: translate(-35px, 8px) rotate(-62deg);
+}
+
+.pet[data-expression="shy"] .pet__hand--left {
+  transform: translate(14px, -2px) rotate(18deg);
+}
+
+.pet[data-expression="shy"] .pet__hand--right {
+  transform: translate(-14px, -2px) rotate(-18deg);
+}
+
+.pet[data-expression="dance"] .pet__hand--left {
+  animation: pet-dance-left 700ms ease-in-out infinite alternate;
+}
+
+.pet[data-expression="dance"] .pet__hand--right {
+  animation: pet-dance-right 700ms ease-in-out infinite alternate;
 }
 
 .pet[data-expression="surprised"] .pet__eye--normal {
@@ -238,6 +529,11 @@
   animation: pet-scan 1.4s cubic-bezier(.45, 0, .55, 1) infinite;
 }
 
+.pet[data-state="thinking"] .pet__thought-dots {
+  opacity: .72;
+  animation: pet-thought 1.25s ease-in-out infinite;
+}
+
 .pet[data-state="planning"] {
   --pet-line: #9dc8ff;
   --pet-line-hot: #e6f2ff;
@@ -248,6 +544,11 @@
   animation: pet-plan-pulse 1.55s ease-in-out infinite;
 }
 
+.pet[data-state="planning"] .pet__sparkles {
+  opacity: .78;
+  animation: pet-sparkle 1.05s ease-in-out infinite alternate;
+}
+
 .pet[data-state="acting"] {
   --pet-line: #55f0ff;
   --pet-line-hot: #e6fdff;
@@ -256,6 +557,58 @@
 
 .pet[data-state="acting"] .pet__eyes {
   animation: pet-working 760ms steps(7, end) infinite;
+}
+
+.pet[data-state="acting"][data-action="click"] .pet__action-symbol--click,
+.pet[data-state="acting"][data-action="type"] .pet__action-symbol--type,
+.pet[data-state="acting"][data-action="scroll"] .pet__action-symbol--scroll,
+.pet[data-state="acting"][data-action="navigate"] .pet__action-symbol--navigate,
+.pet[data-state="acting"][data-action="switch_tab"] .pet__action-symbol--switch-tab,
+.pet[data-state="acting"][data-action="note"] .pet__action-symbol--note,
+.pet[data-state="acting"][data-action="file"] .pet__action-symbol--file {
+  opacity: .96;
+  animation: pet-action-symbol 620ms ease-in-out infinite alternate;
+}
+
+.pet[data-state="acting"][data-action="click"] .pet__hand--right,
+.pet[data-state="acting"][data-action="type"] .pet__hand,
+.pet[data-state="acting"][data-action="note"] .pet__hand--right,
+.pet[data-state="acting"][data-action="file"] .pet__hand--right {
+  opacity: .92;
+}
+
+.pet[data-state="acting"][data-action="click"] .pet__hand--right {
+  animation: pet-poke 480ms ease-in-out infinite alternate;
+}
+
+.pet[data-state="acting"][data-action="type"] .pet__hand--left {
+  animation: pet-type-left 360ms steps(4, end) infinite;
+}
+
+.pet[data-state="acting"][data-action="type"] .pet__hand--right {
+  animation: pet-type-right 360ms -.18s steps(4, end) infinite;
+}
+
+.pet[data-state="acting"][data-action="scroll"] .pet__face {
+  animation: pet-scroll-face 720ms ease-in-out infinite;
+}
+
+.pet[data-state="acting"][data-action="navigate"] .pet__face {
+  animation: pet-navigate-face 880ms ease-in-out infinite;
+}
+
+.pet[data-state="acting"][data-action="switch_tab"] .pet__face {
+  animation: pet-switch-face 760ms steps(5, end) infinite;
+}
+
+.pet[data-state="acting"][data-action="note"] .pet__hand--right,
+.pet[data-state="acting"][data-action="file"] .pet__hand--right {
+  animation: pet-write-hand 540ms ease-in-out infinite alternate;
+}
+
+.pet[data-state="acting"][data-action="expression"] .pet__sparkles {
+  opacity: .9;
+  animation: pet-sparkle 720ms ease-in-out infinite alternate;
 }
 
 .pet[data-state="compacting"] {
@@ -287,6 +640,96 @@
   --pet-line: #ff7e8e;
   --pet-line-hot: #ffe2e6;
   --pet-glow: rgba(255, 83, 109, .72);
+}
+
+.pet[data-expression="happy"],
+.pet[data-expression="wave"],
+.pet[data-expression="hug"],
+.pet[data-expression="cat"] {
+  --pet-line: #67e6c1;
+  --pet-line-hot: #e8fff8;
+  --pet-glow: rgba(73, 222, 181, .68);
+  --pet-muted: rgba(91, 199, 174, .66);
+}
+
+.pet[data-expression="shy"],
+.pet[data-expression="kiss"] {
+  --pet-line: #ff9fc8;
+  --pet-line-hot: #fff0f7;
+  --pet-glow: rgba(255, 107, 173, .72);
+  --pet-muted: rgba(240, 128, 176, .72);
+  --pet-blush: #ff6fa9;
+}
+
+.pet[data-expression="love"] {
+  --pet-line: #ff7fb5;
+  --pet-line-hot: #fff0f7;
+  --pet-glow: rgba(255, 76, 148, .76);
+  --pet-muted: rgba(255, 126, 178, .7);
+  --pet-blush: #ff4f97;
+}
+
+.pet[data-expression="excited"],
+.pet[data-expression="cheer"],
+.pet[data-expression="celebrate"],
+.pet[data-expression="dance"],
+.pet[data-expression="sparkly"],
+.pet[data-expression="proud"] {
+  --pet-line: #ffd668;
+  --pet-line-hot: #fff8d5;
+  --pet-glow: rgba(255, 194, 61, .74);
+  --pet-muted: rgba(255, 211, 104, .66);
+}
+
+.pet[data-expression="curious"],
+.pet[data-expression="thinking"],
+.pet[data-expression="confused"] {
+  --pet-line: #a8b7ff;
+  --pet-line-hot: #f0f2ff;
+  --pet-glow: rgba(128, 143, 255, .7);
+  --pet-muted: rgba(153, 166, 235, .68);
+}
+
+.pet[data-expression="sad"],
+.pet[data-expression="cry"] {
+  --pet-line: #78bfff;
+  --pet-line-hot: #eaf6ff;
+  --pet-glow: rgba(70, 158, 255, .72);
+  --pet-muted: rgba(100, 162, 219, .68);
+}
+
+.pet[data-expression="sleepy"],
+.pet[data-expression="apologize"] {
+  --pet-line: #b7a5e8;
+  --pet-line-hot: #f3eeff;
+  --pet-glow: rgba(157, 126, 223, .58);
+  --pet-muted: rgba(166, 149, 201, .58);
+}
+
+.pet[data-expression="angry"],
+.pet[data-expression="determined"] {
+  --pet-line: #ff8b69;
+  --pet-line-hot: #fff0e9;
+  --pet-glow: rgba(255, 94, 61, .7);
+  --pet-muted: rgba(223, 115, 92, .68);
+}
+
+.pet[data-expression="panic"],
+.pet[data-expression="nervous"],
+.pet[data-expression="surprised"] {
+  --pet-line: #ffb36b;
+  --pet-line-hot: #fff3df;
+  --pet-glow: rgba(255, 148, 66, .7);
+  --pet-muted: rgba(224, 148, 88, .68);
+}
+
+.pet[data-expression="pout"],
+.pet[data-expression="smug"],
+.pet[data-expression="peek"] {
+  --pet-line: #dc9dff;
+  --pet-line-hot: #f9edff;
+  --pet-glow: rgba(192, 92, 255, .62);
+  --pet-muted: rgba(190, 133, 221, .66);
 }
 
 .pet__caption {
@@ -335,6 +778,30 @@
   68% { transform: translate3d(.5px, -.45px, 0); }
 }
 
+@keyframes pet-frame-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleX(1); }
+  38% { transform: translate3d(-.35px, .5px, 0) scaleX(1.012); }
+  72% { transform: translate3d(.4px, -.4px, 0) scaleX(.994); }
+}
+
+@keyframes pet-eye-left-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  31% { transform: translate3d(.55px, -.6px, 0); }
+  67% { transform: translate3d(-.35px, .35px, 0); }
+}
+
+@keyframes pet-eye-right-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  28% { transform: translate3d(-.45px, .35px, 0); }
+  64% { transform: translate3d(.5px, -.55px, 0); }
+}
+
+@keyframes pet-mouth-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  42% { transform: translate3d(.35px, .65px, 0); }
+  76% { transform: translate3d(-.3px, -.15px, 0); }
+}
+
 @keyframes pet-scan {
   0%, 100% { transform: translateX(-1.2px); }
   50% { transform: translateX(1.2px); }
@@ -365,6 +832,104 @@
 @keyframes pet-wide-eyes {
   from { transform: scale(1, .9); }
   to { transform: scale(1.08, 1.18); }
+}
+
+@keyframes pet-tears {
+  0% { opacity: .2; transform: translateY(-1px); }
+  45% { opacity: 1; transform: translateY(1px); }
+  100% { opacity: .08; transform: translateY(4px); }
+}
+
+@keyframes pet-sweat {
+  0%, 100% { transform: translateY(-1px) scale(.88); opacity: .42; }
+  50% { transform: translateY(2px) scale(1); opacity: 1; }
+}
+
+@keyframes pet-heartbeat {
+  0%, 100% { transform: scale(.86) rotate(-3deg); }
+  35% { transform: scale(1.1) rotate(2deg); }
+  52% { transform: scale(.98) rotate(0); }
+  72% { transform: scale(1.08) rotate(2deg); }
+}
+
+@keyframes pet-anger-pop {
+  0%, 100% { transform: scale(.9) rotate(0); }
+  50% { transform: scale(1.08) rotate(3deg); }
+}
+
+@keyframes pet-sparkle {
+  from { opacity: .28; transform: scale(.78) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1.08) rotate(7deg); }
+}
+
+@keyframes pet-thought {
+  0%, 100% { opacity: .28; transform: translateY(1px) scale(.9); }
+  50% { opacity: 1; transform: translateY(-1px) scale(1.04); }
+}
+
+@keyframes pet-wave {
+  from { transform: translate(-1px, 2px) rotate(-12deg); }
+  to { transform: translate(1px, -3px) rotate(22deg); }
+}
+
+@keyframes pet-cheer-left {
+  from { transform: translate(1px, 2px) rotate(-5deg); }
+  to { transform: translate(-3px, -8px) rotate(-28deg); }
+}
+
+@keyframes pet-cheer-right {
+  from { transform: translate(-1px, 2px) rotate(5deg); }
+  to { transform: translate(3px, -8px) rotate(28deg); }
+}
+
+@keyframes pet-dance-left {
+  from { transform: translate(-2px, -5px) rotate(-24deg); }
+  to { transform: translate(2px, 3px) rotate(12deg); }
+}
+
+@keyframes pet-dance-right {
+  from { transform: translate(-2px, 3px) rotate(-12deg); }
+  to { transform: translate(2px, -5px) rotate(24deg); }
+}
+
+@keyframes pet-action-symbol {
+  from { opacity: .42; transform: translateY(1px) scale(.92); }
+  to { opacity: 1; transform: translateY(-1px) scale(1.05); }
+}
+
+@keyframes pet-poke {
+  from { transform: translate(0, 2px) rotate(0); }
+  to { transform: translate(-8px, -7px) rotate(-22deg); }
+}
+
+@keyframes pet-type-left {
+  0%, 100% { transform: translate(13px, 5px); }
+  50% { transform: translate(17px, 8px); }
+}
+
+@keyframes pet-type-right {
+  0%, 100% { transform: translate(-13px, 8px); }
+  50% { transform: translate(-17px, 5px); }
+}
+
+@keyframes pet-scroll-face {
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(2px); }
+}
+
+@keyframes pet-navigate-face {
+  0%, 100% { transform: translateX(-1px) skewX(0); }
+  50% { transform: translateX(2px) skewX(-2deg); }
+}
+
+@keyframes pet-switch-face {
+  0%, 100% { transform: translateX(-1px); opacity: .8; }
+  50% { transform: translateX(2px); opacity: 1; }
+}
+
+@keyframes pet-write-hand {
+  from { transform: translate(-4px, -5px) rotate(-18deg); }
+  to { transform: translate(-10px, 2px) rotate(-32deg); }
 }
 
 :host([data-inactive="true"]) .pet *,

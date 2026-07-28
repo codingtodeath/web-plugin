@@ -27,6 +27,10 @@ test("pet uses a shell-free mechanical SVG face with high-refresh motion", () =>
   assert.match(host, /class="pet__mouth/);
   assert.match(host, /class="pet__frame pet__frame--left"/);
   assert.match(host, /class="pet__frame pet__frame--right"/);
+  assert.match(host, /class="pet__hands"/);
+  assert.match(host, /class="pet__action-symbols"/);
+  assert.match(host, /"celebrate"/);
+  assert.match(host, /"apologize"/);
   assert.match(host, /playExpressionMotion/);
   assert.match(host, /scheduleIdleGesture/);
   assert.match(host, /"shy"/);
@@ -36,9 +40,13 @@ test("pet uses a shell-free mechanical SVG face with high-refresh motion", () =>
   assert.match(styles, /\[data-state="acting"\]/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(styles, /@keyframes pet-idle-float/);
+  assert.match(styles, /@keyframes pet-eye-left-drift/);
+  assert.match(styles, /@keyframes pet-wave/);
+  assert.match(styles, /\[data-action="type"\]/);
+  assert.match(styles, /\[data-action="scroll"\]/);
   assert.match(styles, /\[data-expression="shy"\]/);
   assert.match(styles, /\[data-expression="wink"\]/);
-  assert.doesNotMatch(host, /pet__shell|pet__spark|pet__orbit/);
+  assert.doesNotMatch(host, /class="pet__shell|class="pet__spark(?:\s|")|class="pet__orbit/);
   assert.match(styles, /:host\(\[data-capture-hidden="true"\]\)/);
 });
 
