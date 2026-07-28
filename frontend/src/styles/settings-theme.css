@@ -4,8 +4,22 @@
   background: var(--sw-canvas);
 }
 
-body {
+html {
   min-height: 100%;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+body,
+#root {
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+body {
   padding: 48px 20px;
   background:
     linear-gradient(90deg, rgb(101 175 255 / 4%) 1px, transparent 1px) 0 0 / 48px 48px,
