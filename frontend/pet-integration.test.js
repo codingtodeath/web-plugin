@@ -77,7 +77,20 @@ test("background derives state from the run registry and keeps window isolation"
 test("agent expressions use a local window-scoped action path", () => {
   assert.match(background, /function isPetExpressionAction/);
   assert.match(background, /function executePetExpressionAction/);
+  assert.match(background, /function waitForPetExpression/);
+  assert.match(background, /function deliverPetExpression/);
   assert.match(background, /type: "PET_PLAY_EXPRESSION"/);
+  assert.match(background, /const delivery = deliverPetExpression\(resolvedWindowId/);
+  assert.match(background, /await waitForPetExpression\(durationMs, signal\)/);
+  assert.match(background, /const delivered = await delivery/);
+  assert.doesNotMatch(
+    background,
+    /executePetExpressionAction[\s\S]{0,1800}queuePetBroadcast\(\(\) => sendPetMessageToWindow/,
+  );
+  assert.match(
+    background,
+    /executePetExpressionAction\(message\.scopeWindowId, action, currentTabId, signal\)/,
+  );
   assert.match(content, /ensurePet\(\)\?\.playExpression/);
   assert.match(host, /playExpression,/);
 });

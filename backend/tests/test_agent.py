@@ -2,7 +2,12 @@ import json
 
 import pytest
 
-from app.agent import parse_decision, validate_loop_review_decision
+from app.agent import (
+    STREAM_SYSTEM_PROMPT,
+    SYSTEM_PROMPT,
+    parse_decision,
+    validate_loop_review_decision,
+)
 
 
 def test_parse_answer_from_code_fence() -> None:
@@ -86,6 +91,14 @@ def test_parse_pet_expression_action() -> None:
     assert decision.action is not None
     assert decision.action.name == "pet_expression"
     assert decision.action.expression == "shy"
+
+
+def test_explicit_pet_requests_are_page_independent_and_continue_in_batches() -> None:
+    for prompt in (SYSTEM_PROMPT, STREAM_SYSTEM_PROMPT):
+        assert "与当前网页内容、网页是否有表情控件无关" in prompt
+        assert "必须返回 ACTION 并执行 pet_expression" in prompt
+        assert "请求超过 5 个时先按顺序执行前 5 个" in prompt
+        assert "“约一秒”使用 1000" in prompt
 
 
 def test_loop_review_accepts_only_explicit_verdicts() -> None:

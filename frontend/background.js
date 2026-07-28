@@ -714,7 +714,44 @@ async function executeWorkspaceAction(sessionPath, action, settings) {
   });
 }
 
-async function executePetExpressionAction(windowId, action, tabId = null) {
+function waitForPetExpression(durationMs, signal = null) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason || new DOMException("任务已终止", "AbortError"));
+      return;
+    }
+    let settled = false;
+    let timer = null;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      callback(value);
+    };
+    const onAbort = () => finish(
+      reject,
+      signal?.reason || new DOMException("任务已终止", "AbortError"),
+    );
+    timer = setTimeout(() => finish(resolve), durationMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function deliverPetExpression(windowId, payload, timeoutMs = 800) {
+  let timer = null;
+  const delivery = sendPetMessageToWindow(windowId, payload)
+    .then(() => true)
+    .catch(() => false);
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
+  const delivered = await Promise.race([delivery, timeout]);
+  if (timer) clearTimeout(timer);
+  return delivered;
+}
+
+async function executePetExpressionAction(windowId, action, tabId = null, signal = null) {
   let resolvedWindowId = Number(windowId);
   if (!Number.isInteger(resolvedWindowId) && Number.isInteger(Number(tabId))) {
     const tab = await chrome.tabs.get(Number(tabId)).catch(() => null);
@@ -739,17 +776,20 @@ async function executePetExpressionAction(windowId, action, tabId = null) {
     dance: "跳舞", apologize: "道歉", thinking: "思考",
     cat: "猫猫", kiss: "亲亲",
   };
-  await queuePetBroadcast(() => sendPetMessageToWindow(resolvedWindowId, {
+  const delivery = deliverPetExpression(resolvedWindowId, {
     type: "PET_PLAY_EXPRESSION",
     expression,
     duration_ms: durationMs,
     label: labels[expression],
-  }));
+  });
+  await waitForPetExpression(durationMs, signal);
+  const delivered = await delivery;
   return {
     ok: true,
     message: `机器人已做出${labels[expression]}表情`,
     expression,
     duration_ms: durationMs,
+    delivery_confirmed: delivered,
   };
 }
 
@@ -2448,7 +2488,7 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       let result = workspaceAction
         ? await executeWorkspaceAction(message.sessionPath, action, message.settings)
         : petExpressionAction
-          ? await executePetExpressionAction(message.scopeWindowId, action, currentTabId)
+          ? await executePetExpressionAction(message.scopeWindowId, action, currentTabId, signal)
         : scrollRejection || await executePageAction(currentTabId, action, {
           crossTabExecution: message.crossTabExecution,
           scopeWindowId: message.scopeWindowId,
