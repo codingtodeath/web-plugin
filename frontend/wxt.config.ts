@@ -34,6 +34,7 @@ export default defineConfig({
           "assets/*",
           "panel-controller.js",
           "markdown-table.js",
+          "markdown-list.js",
           "ui-state.js",
           "conversation-scroll.js",
           "pet-host.css",

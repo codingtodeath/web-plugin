@@ -603,18 +603,27 @@ function renderMarkdown(parent, source) {
       continue;
     }
 
-    const unordered = /^\s*[-*]\s+/.test(line);
-    const ordered = /^\s*\d+\.\s+/.test(line);
-    if (unordered || ordered) {
-      const list = document.createElement(ordered ? "ol" : "ul");
-      const pattern = ordered ? /^\s*\d+\.\s+/ : /^\s*[-*]\s+/;
-      while (index < lines.length && pattern.test(lines[index])) {
+    const listBlock = SuperWebMarkdownList.parseListAt(lines, index);
+    if (listBlock) {
+      const list = document.createElement(listBlock.ordered ? "ol" : "ul");
+      if (listBlock.ordered && Number.isInteger(listBlock.start) && listBlock.start !== 1) {
+        list.start = listBlock.start;
+      }
+      for (let itemIndex = 0; itemIndex < listBlock.items.length; itemIndex += 1) {
+        const parsed = listBlock.items[itemIndex];
         const item = document.createElement("li");
-        renderInlineMarkdown(item, lines[index].replace(pattern, ""));
+        if (
+          listBlock.ordered
+          && Number.isInteger(parsed.number)
+          && parsed.number !== listBlock.start + itemIndex
+        ) {
+          item.value = parsed.number;
+        }
+        renderInlineMarkdown(item, parsed.content);
         list.appendChild(item);
-        index += 1;
       }
       parent.appendChild(list);
+      index = listBlock.nextIndex;
       continue;
     }
 

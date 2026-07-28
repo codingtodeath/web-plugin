@@ -10,6 +10,7 @@ import styles from "./PanelApp.module.css";
 const PANEL_SCRIPTS = [
   "ui-state.js",
   "markdown-table.js",
+  "markdown-list.js",
   "conversation-scroll.js",
   "panel-controller.js",
 ];
