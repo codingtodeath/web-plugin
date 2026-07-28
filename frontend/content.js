@@ -22,6 +22,7 @@
   let petController = null;
   let petEnabled = false;
   let petPlacement = null;
+  let petTheme = "cream";
   let latestPetState = null;
 
   function requestPetState() {
@@ -43,6 +44,7 @@
     if (!petEnabled || petController || !globalThis.SuperWebPetHost) return petController;
     petController = globalThis.SuperWebPetHost.mount({
       placement: petPlacement,
+      theme: petTheme,
       pageZoom,
       onActivate() {
         try {
@@ -579,6 +581,11 @@
         ensurePet()?.setPlacement(petPlacement, { animate: true });
         sendResponse({ ok: true });
       }
+      if (message.type === "SET_PET_THEME") {
+        petTheme = message.theme || "cream";
+        ensurePet()?.setTheme(petTheme);
+        sendResponse({ ok: true });
+      }
       if (message.type === "SUPERWEB_SET_PET_CAPTURE_VISIBILITY") {
         petController?.setCaptureVisible(message.visible !== false);
         sendResponse({ ok: true });
@@ -608,6 +615,7 @@
     sharedPanelSize = response?.size || null;
     petEnabled = Boolean(response?.petEnabled);
     petPlacement = response?.petPlacement || null;
+    petTheme = response?.petTheme || "cream";
     latestPetState = response?.petState || null;
     setPageZoom(response?.zoomFactor);
     ensurePet();

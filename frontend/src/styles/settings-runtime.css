@@ -41,6 +41,22 @@ input:disabled, select:disabled { color: #8a94a6; background: #f2f4f7; border-co
 .switch-control input:checked + .switch-track::after { transform: translateX(18px); }
 .switch-control input:focus-visible + .switch-track { outline: 3px solid rgba(76, 110, 245, .2); outline-offset: 2px; }
 .runtime-warning { margin: 12px 0 0; padding-left: 12px; border-left: 2px solid #d5a63c; color: #806020; font-size: 11px; line-height: 1.6; }
+.pet-appearance-setting { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid #e4e9f1; }
+.pet-appearance-heading { display: grid; gap: 5px; }
+.pet-appearance-heading strong { font-size: 14px; }
+.pet-appearance-heading small { color: #7b8495; font-size: 11px; line-height: 1.5; }
+.pet-theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.pet-theme-option { display: block; cursor: pointer; }
+.pet-theme-option > input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; pointer-events: none; }
+.pet-theme-card { display: grid; align-content: space-between; min-height: 112px; padding: 12px; border: 1px solid #d9e0e9; border-radius: 5px; background: #fbfcfd; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease; }
+.pet-theme-copy { display: grid; gap: 5px; }
+.pet-theme-copy strong { color: #2a3443; font-size: 12px; }
+.pet-theme-copy small { color: #7b8495; font-size: 10px; font-weight: 450; line-height: 1.45; }
+.pet-theme-swatches { display: flex; gap: 5px; margin-top: 12px; }
+.pet-theme-swatches i { width: 18px; height: 8px; border: 1px solid rgba(54, 48, 45, .12); border-radius: 2px; box-shadow: 0 1px 2px rgba(54, 48, 45, .08); }
+.pet-theme-option:hover .pet-theme-card { border-color: #aebed1; transform: translateY(-1px); }
+.pet-theme-option > input:checked + .pet-theme-card { border-color: #6d87a9; background: #f6f8fb; box-shadow: inset 0 0 0 1px rgba(67, 91, 122, .12); }
+.pet-theme-option > input:focus-visible + .pet-theme-card { outline: 3px solid rgba(76, 110, 245, .2); outline-offset: 2px; }
 .actions { display: flex; align-items: center; gap: 14px; }
 button { padding: 11px 20px; border: 0; border-radius: 5px; color: white; background: #315fba; font-weight: 700; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .5; }
@@ -57,4 +73,6 @@ code { font-family: ui-monospace, Consolas, monospace; }
   .toggle-row { gap: 16px; }
   .model-picker { grid-template-columns: 1fr; }
   .secondary-button { width: 100%; }
+  .pet-theme-options { grid-template-columns: 1fr; }
+  .pet-theme-card { min-height: 0; }
 }

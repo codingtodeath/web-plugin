@@ -4,6 +4,7 @@ const defaults = {
   model: "gpt-4o-mini",
   outputDirectory: "",
   backgroundExecution: false,
+  petTheme: "cream",
   pairingToken: "",
   apiKeyConfigured: false,
   apiKeyMask: "",
@@ -11,7 +12,7 @@ const defaults = {
   modelsBaseUrl: "",
 };
 
-const formKeys = ["backendUrl", "baseUrl", "model", "outputDirectory", "backgroundExecution"];
+const formKeys = ["backendUrl", "baseUrl", "model", "outputDirectory", "backgroundExecution", "petTheme"];
 const form = document.getElementById("settings-form");
 const pairingField = document.getElementById("pairing-field");
 const pairingCodeInput = document.getElementById("pairingCode");
@@ -27,6 +28,26 @@ const statusNode = document.getElementById("status");
 
 function backendEndpoint(backendUrl, path) {
   return `${String(backendUrl || "").replace(/\/$/, "")}${path}`;
+}
+
+function writeFormValue(key, value) {
+  if (key === "petTheme") {
+    const option = form.querySelector(`input[name="petTheme"][value="${CSS.escape(String(value))}"]`)
+      || form.querySelector('input[name="petTheme"][value="cream"]');
+    if (option) option.checked = true;
+    return;
+  }
+  const input = document.getElementById(key);
+  if (input.type === "checkbox") input.checked = Boolean(value);
+  else input.value = value;
+}
+
+function readFormValue(key) {
+  if (key === "petTheme") {
+    return form.querySelector('input[name="petTheme"]:checked')?.value || "cream";
+  }
+  const input = document.getElementById(key);
+  return input.type === "checkbox" ? input.checked : input.value.trim();
 }
 
 function setModelStatus(message, state = "") {
@@ -129,9 +150,7 @@ async function load() {
   let values = await chrome.storage.local.get(defaults);
   for (const key of formKeys) {
     if (key === "model") continue;
-    const input = document.getElementById(key);
-    if (input.type === "checkbox") input.checked = Boolean(values[key]);
-    else input.value = values[key];
+    writeFormValue(key, values[key]);
   }
   const cachedModels = values.modelsBaseUrl === values.baseUrl ? values.availableModels : [];
   renderModelOptions(cachedModels, values.model);
@@ -184,10 +203,7 @@ form.addEventListener("submit", async (event) => {
   const saveButton = form.querySelector('button[type="submit"]');
   saveButton.disabled = true;
   try {
-    const formValues = Object.fromEntries(formKeys.map((key) => {
-      const input = document.getElementById(key);
-      return [key, input.type === "checkbox" ? input.checked : input.value.trim()];
-    }));
+    const formValues = Object.fromEntries(formKeys.map((key) => [key, readFormValue(key)]));
     await chrome.storage.local.set(formValues);
     let values = { ...(await chrome.storage.local.get(defaults)), ...formValues };
 

@@ -79,6 +79,61 @@ function RuntimeSection() {
   );
 }
 
+const petThemes = [
+  {
+    value: "cream",
+    name: "奶油机器人",
+    description: "奶油白主线、暖灰括号与极弱暖光",
+    colors: ["#F7F2EA", "#D8D1C8", "#F59AB6", "#F6C96B"],
+  },
+  {
+    value: "cotton",
+    name: "棉花糖",
+    description: "柔粉主体，搭配淡紫、薄荷与暖黄",
+    colors: ["#FFF6FA", "#F2A3BE", "#C2B4DA", "#9ED6C3"],
+  },
+  {
+    value: "warm-gray",
+    name: "暖灰电子宠物",
+    description: "低饱和暖灰，像耐看的日系消费电子",
+    colors: ["#ECE7DF", "#625C58", "#9BBCC7", "#E99BA8"],
+  },
+];
+
+function PetAppearanceSection() {
+  return (
+    <section className="pet-appearance-setting" aria-labelledby="pet-appearance-title">
+      <div className="pet-appearance-heading">
+        <strong id="pet-appearance-title">颜文字配色</strong>
+        <small>脸部保持统一主色，情绪色只用于脸红、泪滴与闪光等局部。</small>
+      </div>
+      <div className="pet-theme-options">
+        {petThemes.map((theme, index) => (
+          <label className="pet-theme-option" key={theme.value}>
+            <input
+              type="radio"
+              name="petTheme"
+              value={theme.value}
+              defaultChecked={index === 0}
+            />
+            <span className="pet-theme-card">
+              <span className="pet-theme-copy">
+                <strong>{theme.name}</strong>
+                <small>{theme.description}</small>
+              </span>
+              <span className="pet-theme-swatches" aria-hidden="true">
+                {theme.colors.map((color) => (
+                  <i key={color} style={{ background: color }} />
+                ))}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function SettingsApp() {
   const [loadError, setLoadError] = useState("");
 
@@ -110,6 +165,7 @@ export function SettingsApp() {
           <input id="outputDirectory" type="text" placeholder="留空则使用当前 Windows 用户的 Downloads 目录" />
           <small>模型只能在此目录内创建相对路径文件；修改和删除仅限当前会话由 SuperWeb 创建的文件。</small>
         </label>
+        <PetAppearanceSection />
         <RuntimeSection />
         <div className="actions">
           <button type="submit">保存设置</button>

@@ -40,6 +40,7 @@
     "cat",
     "kiss",
   ]);
+  const THEMES = new Set(["cream", "cotton", "warm-gray"]);
   const STATE_EXPRESSIONS = {
     idle: "neutral",
     thinking: "curious",
@@ -80,6 +81,11 @@
     return EXPRESSIONS.has(normalized) ? normalized : "neutral";
   }
 
+  function normalizeTheme(value) {
+    const normalized = String(value || "").trim().toLowerCase();
+    return THEMES.has(normalized) ? normalized : "cream";
+  }
+
   function viewportSize(zoom = 1) {
     return {
       width: Math.max(WIDTH + EDGE_GAP * 2, (window.visualViewport?.width || window.innerWidth) * zoom),
@@ -96,6 +102,7 @@
     host.id = HOST_ID;
     host.setAttribute("aria-hidden", "true");
     host.setAttribute("data-superweb-ui", "pet");
+    host.dataset.petTheme = normalizeTheme(options.theme);
     host.style.cssText = [
       "all: initial",
       "position: fixed",
@@ -132,8 +139,8 @@
       <svg class="pet__figure" viewBox="0 0 112 58" aria-hidden="true" focusable="false">
         <defs>
           <filter id="superweb-pet-line-glow" x="-45%" y="-90%" width="190%" height="280%">
-            <feGaussianBlur stdDeviation="1.35" result="blur" />
-            <feFlood class="pet__glow-source" flood-color="#58ddff" flood-opacity=".62" result="color" />
+            <feGaussianBlur stdDeviation=".7" result="blur" />
+            <feFlood class="pet__glow-source" flood-color="#F7F2EA" flood-opacity=".22" result="color" />
             <feComposite in="color" in2="blur" operator="in" result="glow" />
             <feMerge>
               <feMergeNode in="glow" />
@@ -574,6 +581,10 @@
       applyPlacement();
     }
 
+    function setTheme(value) {
+      host.dataset.petTheme = normalizeTheme(value);
+    }
+
     function onPointerDown(event) {
       if (event.button !== 0) return;
       pointer = {
@@ -669,6 +680,7 @@
       setInputPassthrough,
       setPlacement,
       setPageZoom,
+      setTheme,
       playExpression,
       showBubble: showCaption,
       destroy,
@@ -681,5 +693,5 @@
     return controller;
   }
 
-  return { HOST_ID, EXPRESSIONS, mount, normalizedPlacement, normalizeExpression };
+  return { HOST_ID, EXPRESSIONS, THEMES, mount, normalizedPlacement, normalizeExpression, normalizeTheme };
 });

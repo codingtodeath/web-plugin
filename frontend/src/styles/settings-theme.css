@@ -71,7 +71,8 @@ select:focus {
 }
 
 .security-setting,
-.runtime-setting {
+.runtime-setting,
+.pet-appearance-setting {
   border-color: var(--sw-line);
 }
 

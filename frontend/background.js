@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   apiKeyMask: "",
   outputDirectory: "",
   backgroundExecution: false,
+  petTheme: "cream",
 };
 const MAX_CAPTURED_AX_NODES = 10_000;
 const OBSERVATION_MIN_WAIT_MS = 700;
@@ -56,6 +57,7 @@ const PET_EXPRESSIONS = new Set([
   "nervous", "celebrate", "peek", "dance", "apologize",
   "thinking", "cat", "kiss",
 ]);
+const PET_THEMES = new Set(["cream", "cotton", "warm-gray"]);
 let uiStateQueue = Promise.resolve();
 let clientLogQueue = Promise.resolve();
 let clientLogRetryAfter = 0;
@@ -324,6 +326,11 @@ function petMessage(state, overrides = {}) {
     message: "",
     ...overrides,
   };
+}
+
+function normalizePetTheme(value) {
+  const theme = String(value || "").trim().toLowerCase();
+  return PET_THEMES.has(theme) ? theme : "cream";
 }
 
 function currentPetStateForWindow(windowId, runs = allAgentRuns()) {
@@ -3093,8 +3100,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     Promise.all([
       ensureWindowSyncInitialized().then(() => getUIState()),
       getTabZoom(sender.tab.id),
+      chrome.storage.local.get({ petTheme: DEFAULT_SETTINGS.petTheme }),
     ])
-      .then(async ([state, zoomFactor]) => {
+      .then(async ([state, zoomFactor, settings]) => {
         const panel = effectivePanelState(state, sender.tab.windowId, sender.tab.id);
         sendResponse({
           ...panel,
@@ -3103,6 +3111,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           independentGeometry: SuperWebPanelGeometry.isIndependent(state, sender.tab.id),
           petEnabled: SuperWebWindowSync.isWindowSynced(state, sender.tab.windowId),
           petPlacement: state.petPlacement,
+          petTheme: normalizePetTheme(settings.petTheme),
           petState: petMessage(currentPetStateForWindow(sender.tab.windowId)),
         });
       })
@@ -4168,10 +4177,20 @@ async function applyBackgroundExecutionSetting(enabled) {
 }
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName !== "local" || !changes.backgroundExecution) return;
-  void applyBackgroundExecutionSetting(changes.backgroundExecution.newValue).catch((error) => {
-    void reportClientError("background_execution_setting_apply_failed", error);
-  });
+  if (areaName !== "local") return;
+  if (changes.backgroundExecution) {
+    void applyBackgroundExecutionSetting(changes.backgroundExecution.newValue).catch((error) => {
+      void reportClientError("background_execution_setting_apply_failed", error);
+    });
+  }
+  if (changes.petTheme) {
+    void broadcastToTabs({
+      type: "SET_PET_THEME",
+      theme: normalizePetTheme(changes.petTheme.newValue),
+    }).catch((error) => {
+      void reportClientError("pet_theme_setting_apply_failed", error);
+    });
+  }
 });
 
 chrome.tabs.onDetached.addListener((tabId, { oldWindowId }) => {
