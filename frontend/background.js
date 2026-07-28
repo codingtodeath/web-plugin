@@ -73,6 +73,7 @@ async function getUIState() {
     syncedWindowIds: SuperWebWindowSync.normalizeWindowIds(saved.syncedWindowIds),
     independentGeometryTabIds: SuperWebPanelGeometry.normalizeTabIds(saved.independentGeometryTabIds),
     tabGeometries: SuperWebPanelGeometry.normalizeTabGeometries(saved.tabGeometries),
+    taskPreferencesByWindow: SuperWebUIState.normalizeTaskPreferencesByWindow(saved.taskPreferencesByWindow),
   };
 }
 
@@ -280,6 +281,19 @@ function syncPanelGeometryToTab(tabId) {
 
 function broadcastToExtensionPages(message) {
   chrome.runtime.sendMessage(message).catch(() => {});
+}
+
+async function broadcastTaskPreferencesToWindow(windowId, state = null) {
+  if (!Number.isInteger(windowId)) return;
+  const [tabs, resolvedState] = await Promise.all([
+    chrome.tabs.query({ windowId }),
+    state ? Promise.resolve(state) : getUIState(),
+  ]);
+  broadcastToExtensionPages({
+    type: "UI_TASK_PREFERENCES_CHANGED",
+    tabIds: tabs.map((tab) => tab.id).filter(Number.isInteger),
+    preferences: SuperWebUIState.taskPreferencesForWindow(resolvedState, windowId),
+  });
 }
 
 function broadcastSessionDataChanged(sessionId, options = {}) {
@@ -2929,10 +2943,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ? await chrome.tabs.get(declaredTabId).catch(() => null)
         : null);
       const panel = effectivePanelState(uiState, tab?.windowId, tab?.id);
-      return { uiState, panel, tabId: tab?.id };
+      return { uiState, panel, tabId: tab?.id, windowId: tab?.windowId };
     };
     getState()
-      .then(({ uiState, panel, tabId }) => {
+      .then(({ uiState, panel, tabId, windowId }) => {
         sendResponse({
           ok: true,
           uiState: {
@@ -2940,9 +2954,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             pausedTasks: pausedTasksForUi(uiState.pausedTasks),
             ...panel,
             independentGeometry: SuperWebPanelGeometry.isIndependent(uiState, tabId),
+            taskPreferences: SuperWebUIState.taskPreferencesForWindow(uiState, windowId),
           },
         });
       })
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "UPDATE_TASK_PREFERENCES") {
+    const update = async () => {
+      const declaredTabId = Number(message.tabId);
+      const tab = sender.tab || (Number.isInteger(declaredTabId)
+        ? await chrome.tabs.get(declaredTabId).catch(() => null)
+        : null);
+      if (!Number.isInteger(tab?.windowId)) throw new Error("无法确定高级任务设置所属窗口");
+      const preferences = SuperWebUIState.normalizeTaskPreferences(message.preferences);
+      const state = await updateUIState((current) => (
+        SuperWebUIState.updateTaskPreferencesForWindow(current, tab.windowId, preferences)
+      ));
+      await broadcastTaskPreferencesToWindow(tab.windowId, state);
+      return preferences;
+    };
+    update()
+      .then((preferences) => sendResponse({ ok: true, preferences }))
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
@@ -3940,6 +3975,7 @@ chrome.tabs.onAttached.addListener((tabId, { newWindowId }) => {
     }
     broadcastRunStates();
     await sendPanelStateToWindow(newWindowId, state);
+    await broadcastTaskPreferencesToWindow(newWindowId, state);
     void reportClientLog("info", "tab_window_sync_reconciled", "标签页跨窗口移动后已同步悬浮窗状态", {
       tabId,
       fromWindowId: detached.oldWindowId,
@@ -4075,7 +4111,10 @@ chrome.tabs.onZoomChange.addListener(({ tabId, newZoomFactor }) => {
 
 chrome.windows.onRemoved.addListener((windowId) => {
   void ensureWindowSyncInitialized()
-    .then(() => updateUIState((state) => SuperWebWindowSync.removeWindow(state, windowId)))
+    .then(() => updateUIState((state) => SuperWebUIState.removeTaskPreferencesForWindow(
+      SuperWebWindowSync.removeWindow(state, windowId),
+      windowId,
+    )))
     .catch(() => {});
 });
 

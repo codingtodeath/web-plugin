@@ -65,6 +65,7 @@ let lastConversationScrollSentAt = 0;
 let lastConversationScrollTimestamp = 0;
 let lastAppliedConversationScroll = null;
 let independentGeometry = false;
+let sharedTaskPreferences = SuperWebUIState.normalizeTaskPreferences(null);
 
 function applyIndependentGeometry(enabled) {
   independentGeometry = Boolean(enabled);
@@ -100,6 +101,27 @@ function selectedActionMode() {
 
 function selectedCrossTabExecution() {
   return selectedActionMode() !== "ask" && Boolean(crossTabExecutionInput?.checked);
+}
+
+function applySharedTaskPreferences(preferences, refreshControls = true) {
+  sharedTaskPreferences = SuperWebUIState.normalizeTaskPreferences(preferences);
+  const modeInput = actionModeInputs.find((input) => input.value === sharedTaskPreferences.actionMode);
+  if (modeInput) modeInput.checked = true;
+  crossTabExecutionInput.checked = sharedTaskPreferences.crossTabExecution;
+  if (refreshControls) updateTaskControls();
+}
+
+function publishTaskPreferences() {
+  const preferences = SuperWebUIState.normalizeTaskPreferences({
+    actionMode: selectedActionMode(),
+    crossTabExecution: selectedCrossTabExecution(),
+  });
+  applySharedTaskPreferences(preferences);
+  void sendRuntime({
+    type: "UPDATE_TASK_PREFERENCES",
+    tabId: currentTabId,
+    preferences,
+  }).catch(() => {});
 }
 
 function closeAdvancedPopover() {
@@ -1234,7 +1256,7 @@ function showWelcomeHome(sync = true) {
   state.activeSessionId = null;
   state.activePlan = null;
   state.planResumeChoice = null;
-  crossTabExecutionInput.checked = false;
+  applySharedTaskPreferences(sharedTaskPreferences, false);
   clearPlanProgress();
   document.body.classList.add("welcome-mode");
   currentSessionTitle.textContent = "首页";
@@ -1577,6 +1599,8 @@ async function loadSession(sessionId, sync = true, silent = false) {
     if (pausedMode) {
       pausedMode.checked = true;
       crossTabExecutionInput.checked = Boolean(pausedTask.crossTabExecution);
+    } else if (!state.activePlan) {
+      applySharedTaskPreferences(sharedTaskPreferences, false);
     }
     syncActiveBusyState();
     renderSessions();
@@ -2427,6 +2451,7 @@ async function initialize() {
     await refreshSessions();
     const response = await sendRuntime({ type: "GET_UI_STATE", tabId: currentTabId });
     const uiState = response.uiState || {};
+    sharedTaskPreferences = SuperWebUIState.normalizeTaskPreferences(uiState.taskPreferences);
     applyIndependentGeometry(uiState.independentGeometry);
     for (const scroll of Object.values(uiState.conversationScrolls || {})) rememberConversationScroll(scroll);
     applyQuoteState(uiState.quotes || []);
@@ -2459,6 +2484,12 @@ chrome.runtime.onMessage.addListener((message) => {
   }
   if (message.type === "UI_RUN_STATES_CHANGED") {
     applyRunStates(message.runs || []);
+    return;
+  }
+  if (message.type === "UI_TASK_PREFERENCES_CHANGED") {
+    if ((message.tabIds || []).map(Number).includes(currentTabId)) {
+      applySharedTaskPreferences(message.preferences);
+    }
     return;
   }
   if (message.type === "UI_QUOTES_CHANGED") {
@@ -2538,9 +2569,10 @@ advancedToggle.addEventListener("click", () => {
 for (const input of actionModeInputs) {
   input.addEventListener("change", () => {
     if (selectedActionMode() === "ask") crossTabExecutionInput.checked = false;
-    updateTaskControls();
+    publishTaskPreferences();
   });
 }
+crossTabExecutionInput.addEventListener("change", publishTaskPreferences);
 
 let sidebarResizeState = null;
 sidebarResizer.title = "拖动调整会话目录宽度，双击恢复默认";

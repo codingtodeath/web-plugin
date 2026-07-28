@@ -5,6 +5,10 @@ const {
   sessionTaskStatus,
   tabHasOtherRunningSession,
   shouldRenderRunEvent,
+  normalizeTaskPreferences,
+  taskPreferencesForWindow,
+  updateTaskPreferencesForWindow,
+  removeTaskPreferencesForWindow,
 } = require("./ui-state.js");
 
 function testDeletingActiveSessionClearsGlobalFocus() {
@@ -51,10 +55,40 @@ function testOffscreenRunEventsDoNotRenderIntoSelectedConversation() {
   assert.equal(shouldRenderRunEvent(null, "session-a"), true);
 }
 
+function testTaskPreferencesAreScopedAndNormalizedByWindow() {
+  let state = updateTaskPreferencesForWindow({}, 11, {
+    actionMode: "plan",
+    crossTabExecution: true,
+  });
+  state = updateTaskPreferencesForWindow(state, 22, {
+    actionMode: "ask",
+    crossTabExecution: true,
+  });
+  assert.deepEqual(taskPreferencesForWindow(state, 11), {
+    actionMode: "plan",
+    crossTabExecution: true,
+  });
+  assert.deepEqual(taskPreferencesForWindow(state, 22), {
+    actionMode: "ask",
+    crossTabExecution: false,
+  });
+  assert.deepEqual(taskPreferencesForWindow(state, 33), {
+    actionMode: "action",
+    crossTabExecution: false,
+  });
+  assert.deepEqual(normalizeTaskPreferences({ actionMode: "invalid", crossTabExecution: true }), {
+    actionMode: "action",
+    crossTabExecution: true,
+  });
+  state = removeTaskPreferencesForWindow(state, 11);
+  assert.equal(Object.hasOwn(state.taskPreferencesByWindow, "11"), false);
+}
+
 testDeletingActiveSessionClearsGlobalFocus();
 testDeletingAnotherSessionKeepsGlobalFocus();
 testInternalContinuationPromptStaysHidden();
 testPerSessionTaskStatus();
 testOtherSessionCanOccupyCurrentTab();
 testOffscreenRunEventsDoNotRenderIntoSelectedConversation();
+testTaskPreferencesAreScopedAndNormalizedByWindow();
 console.log("ui-state tests passed");
