@@ -2,6 +2,8 @@ const form = document.getElementById("chat-form");
 const prompt = document.getElementById("prompt");
 const messages = document.getElementById("messages");
 const sendButton = document.getElementById("send");
+const sendIcon = document.getElementById("send-icon");
+const sendLabel = document.getElementById("send-label");
 const advancedToggle = document.getElementById("advanced-toggle");
 const advancedPopover = document.getElementById("advanced-popover");
 const actionModeInputs = [...document.querySelectorAll('input[name="action-mode"]')];
@@ -57,6 +59,7 @@ const DEFAULT_SIDEBAR_WIDTH = 202;
 const MIN_SIDEBAR_WIDTH = 132;
 const MAX_SIDEBAR_WIDTH = 260;
 const CONVERSATION_SCROLL_THROTTLE_MS = 40;
+const PROMPT_MAX_VISIBLE_LINES = 7;
 const panelInstanceId = crypto.randomUUID();
 const conversationScrolls = new Map();
 let conversationScrollTimer = null;
@@ -129,6 +132,32 @@ function closeAdvancedPopover() {
   advancedToggle.setAttribute("aria-expanded", "false");
 }
 
+function resizePrompt() {
+  prompt.style.height = "auto";
+  const computed = getComputedStyle(prompt);
+  const lineHeight = Number.parseFloat(computed.lineHeight) || 21;
+  const verticalPadding = (Number.parseFloat(computed.paddingTop) || 0)
+    + (Number.parseFloat(computed.paddingBottom) || 0);
+  const minHeight = lineHeight + verticalPadding;
+  const maxHeight = lineHeight * PROMPT_MAX_VISIBLE_LINES + verticalPadding;
+  const nextHeight = Math.min(maxHeight, Math.max(minHeight, prompt.scrollHeight));
+  prompt.style.height = `${Math.ceil(nextHeight)}px`;
+  prompt.style.overflowY = prompt.scrollHeight > maxHeight + 1 ? "auto" : "hidden";
+}
+
+function setPromptValue(value) {
+  prompt.value = value;
+  resizePrompt();
+}
+
+function renderSendButton(label, icon, stateName) {
+  sendLabel.textContent = label;
+  sendIcon.textContent = icon;
+  sendButton.dataset.state = stateName;
+  sendButton.title = label;
+  sendButton.setAttribute("aria-label", label);
+}
+
 function updateTaskControls() {
   const canPause = state.busy && Boolean(activeStream);
   const pausedTask = pausedTasks.get(state.activeSessionId);
@@ -146,12 +175,14 @@ function updateTaskControls() {
   sendButton.classList.toggle("continue-button", Boolean(canResume && !manuallyPaused));
   sendButton.classList.toggle("return-button", Boolean(pausedElsewhere));
   if (canPause) {
-    sendButton.textContent = "Ⅱ";
-    sendButton.title = activeStream.pausing ? "正在暂停任务" : "暂停当前任务";
-    sendButton.setAttribute("aria-label", sendButton.title);
+    renderSendButton(
+      activeStream.pausing ? "正在暂停任务" : "暂停当前任务",
+      "■",
+      "pause",
+    );
     sendButton.disabled = Boolean(activeStream.pausing);
   } else {
-    sendButton.textContent = state.busy
+    let label = state.busy
       ? "准备中…"
       : canResume
         ? manuallyPaused ? "发送" : "继续"
@@ -160,9 +191,24 @@ function updateTaskControls() {
           : reviewingPlan
             ? "修改计划"
             : "发送";
-    sendButton.title = sendButton.textContent;
-    sendButton.setAttribute("aria-label", sendButton.textContent);
-    if (choosingPlanResume) sendButton.textContent = "请选择";
+    if (choosingPlanResume) label = "请选择计划处理方式";
+    const buttonState = choosingPlanResume
+      ? "choice"
+      : state.busy
+        ? "busy"
+        : pausedElsewhere
+          ? "return"
+          : canResume && !manuallyPaused
+            ? "continue"
+            : "send";
+    const icon = buttonState === "busy" || buttonState === "choice"
+      ? "·"
+      : buttonState === "return"
+        ? "↗"
+        : buttonState === "continue"
+          ? "↻"
+          : "↑";
+    renderSendButton(label, icon, buttonState);
     sendButton.disabled = state.busy || occupiedByBackgroundRun || choosingPlanResume;
   }
   prompt.disabled = choosingPlanResume;
@@ -1230,7 +1276,7 @@ function renderPromptExamples(container) {
     use.textContent = example;
     use.title = `发送提示：${example}`;
     use.addEventListener("click", async () => {
-      prompt.value = example;
+      setPromptValue(example);
       await submit();
     });
     const remove = document.createElement("button");
@@ -2353,7 +2399,7 @@ async function submit() {
     && state.activePlan
     && ["paused", "running", "accepted"].includes(state.activePlan.status)
   ) {
-    prompt.value = "";
+    setPromptValue("");
     messages.querySelector(".empty-state")?.remove();
     addUserMessage(text || "补充网页引用", quotesForMessage);
     createPlanResumeChoice(state.activePlan, pausedTask, text, quotesForMessage);
@@ -2371,7 +2417,7 @@ async function submit() {
 
   try {
     if (!targetSessionId) targetSessionId = await createSessionForFirstMessage();
-    prompt.value = "";
+    setPromptValue("");
     if (startedFromHome) messages.replaceChildren();
     else messages.querySelector(".empty-state")?.remove();
 
@@ -2531,6 +2577,8 @@ prompt.addEventListener("keydown", (event) => {
     submit();
   }
 });
+prompt.addEventListener("input", resizePrompt);
+requestAnimationFrame(resizePrompt);
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -2544,7 +2592,7 @@ document.addEventListener("visibilitychange", () => {
 messages.addEventListener("scroll", scheduleConversationScrollSync, { passive: true });
 
 newSessionButton.addEventListener("click", () => {
-  prompt.value = "";
+  setPromptValue("");
   showWelcomeHome(true);
 });
 sessionSelectToggle.addEventListener("click", () => setSessionSelectionMode(true));
@@ -2607,7 +2655,10 @@ sidebarResizer.addEventListener("keydown", (event) => {
   applySidebarWidth(resolvedSidebarWidth() + direction * (event.shiftKey ? 32 : 12), true);
   event.preventDefault();
 });
-window.addEventListener("resize", () => applySidebarWidth(state.sidebarWidth));
+window.addEventListener("resize", () => {
+  applySidebarWidth(state.sidebarWidth);
+  resizePrompt();
+});
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local") return;
   if (changes[PROMPT_EXAMPLES_KEY]) {
