@@ -1,0 +1,138 @@
+:root {
+  font-family: var(--sw-font-body);
+  color: var(--sw-text);
+  background: var(--sw-canvas);
+}
+
+body {
+  min-height: 100%;
+  padding: 48px 20px;
+  background:
+    linear-gradient(90deg, rgb(101 175 255 / 4%) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(rgb(101 175 255 / 4%) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--sw-canvas);
+}
+
+main {
+  max-width: 700px;
+  padding: 36px;
+  border-color: var(--sw-line);
+  border-radius: var(--sw-radius-panel);
+  box-shadow: 0 18px 50px rgb(24 33 46 / 8%);
+}
+
+.eyebrow {
+  color: var(--sw-ice-deep);
+  font-family: var(--sw-font-utility);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+
+h1 {
+  margin: 9px 0 7px;
+  color: var(--sw-graphite);
+  font-family: var(--sw-font-display);
+  font-size: 29px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.intro {
+  color: var(--sw-text-muted);
+}
+
+form {
+  gap: 19px;
+}
+
+label {
+  color: #314155;
+  font-size: 12.5px;
+}
+
+label small,
+.model-setting > small,
+.security-heading small {
+  color: var(--sw-text-muted);
+}
+
+input,
+select {
+  border-color: var(--sw-line-strong);
+  border-radius: var(--sw-radius-control);
+  color: var(--sw-text);
+  background: var(--sw-surface);
+}
+
+input:focus,
+select:focus {
+  border-color: var(--sw-ice);
+  box-shadow: var(--sw-focus);
+}
+
+.security-setting,
+.runtime-setting {
+  border-color: var(--sw-line);
+}
+
+.security-setting {
+  padding: 19px 0;
+}
+
+.credential-state {
+  font-family: var(--sw-font-utility);
+  font-size: 10px;
+}
+
+.credential-dot {
+  border-radius: 2px;
+}
+
+.switch-track {
+  border-radius: var(--sw-radius-control);
+}
+
+.switch-track::after {
+  border-radius: 2px;
+}
+
+.switch-control input:checked + .switch-track {
+  border-color: var(--sw-ice-deep);
+  background: var(--sw-ice-deep);
+}
+
+.runtime-warning {
+  border-left-color: var(--sw-amber);
+  color: #75501f;
+}
+
+button {
+  border-radius: var(--sw-radius-control);
+  background: var(--sw-graphite-soft);
+}
+
+button:hover:not(:disabled) {
+  background: var(--sw-graphite);
+}
+
+.secondary-button {
+  border-color: var(--sw-line-strong);
+  color: var(--sw-ice-deep);
+  background: var(--sw-surface);
+}
+
+.secondary-button:hover:not(:disabled) {
+  border-color: var(--sw-ice);
+  color: #185c9f;
+  background: var(--sw-ice-soft);
+}
+
+@media (max-width: 520px) {
+  body {
+    padding: 18px 10px;
+  }
+
+  main {
+    padding: 28px 21px;
+  }
+}

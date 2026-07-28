@@ -2,8 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const html = fs.readFileSync(path.join(__dirname, "settings.html"), "utf8");
-const settings = fs.readFileSync(path.join(__dirname, "settings.js"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "src", "settings", "SettingsApp.tsx"), "utf8");
+const settings = fs.readFileSync(path.join(__dirname, "src", "controllers", "settings-controller.js"), "utf8");
 const background = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
 
 assert.match(html, /id="backgroundExecution"[^>]*type="checkbox"[^>]*role="switch"/);

@@ -124,13 +124,20 @@ SuperWeb/
 │   ├── requirements.txt
 │   └── requirements-dev.txt
 ├── frontend/
-│   ├── manifest.json               # Manifest V3 配置
+│   ├── entrypoints/                # WXT 的 Panel 与 Settings 入口
+│   ├── src/
+│   │   ├── panel/                  # React Panel 组件
+│   │   ├── settings/               # React 设置页组件
+│   │   ├── controllers/            # 兼容现有协议的界面控制器
+│   │   ├── styles/                 # Design Token、运行样式和主题
+│   │   └── types/                  # 前后台消息类型
+│   ├── wxt.config.ts               # Manifest V3 构建配置
+│   ├── manifest.baseline.json      # 权限回归对照
 │   ├── background.js               # Agent 编排和浏览器动作
 │   ├── content.js                  # 面板注入、选择引用和几何交互
-│   ├── panel.html / panel.js / panel.css
-│   ├── settings.html / settings.js / settings.css
 │   ├── *-policy.js / *-state.js    # 可独立测试的策略模块
-│   └── *.test.js
+│   ├── *.test.js
+│   └── package.json
 ├── pytest.ini
 └── 启动后端.bat
 ```
@@ -143,7 +150,7 @@ SuperWeb/
 - Python 3.11 或更新版本。
 - Chrome、Edge 或其他支持 Manifest V3 和 `chrome.debugger` 的 Chromium 浏览器。
 - 一个兼容 OpenAI Chat Completions 的纯文本模型服务。
-- Node.js 仅在运行前端测试或开发构建时需要；当前稳定版扩展可以直接加载。
+- Node.js 20 或更新版本，用于 WXT、React、TypeScript 构建和前端测试。
 
 ## 安装与启动
 
@@ -203,14 +210,22 @@ http://127.0.0.1:17861/health
 
 根路径 `/` 和 `/favicon.ico` 没有提供网页，浏览器直接访问它们返回 404 是正常行为。
 
-### 3. 加载扩展
+### 3. 构建并加载扩展
+
+安装前端依赖并生成 Chrome MV3 产物：
+
+```powershell
+cd .\frontend
+npm install
+npm run build
+```
 
 1. 打开 `chrome://extensions` 或 `edge://extensions`。
 2. 开启“开发者模式”。
 3. 点击“加载已解压的扩展程序”。
-4. 选择仓库中的 `frontend` 目录。
+4. 选择 `frontend\.output\chrome-mv3` 目录。
 5. 建议将 SuperWeb 固定到浏览器工具栏。
-6. 修改扩展源码后，先在扩展管理页点击“重新加载”，再刷新已经打开的网页。
+6. 修改源码后重新运行 `npm run build`，在扩展管理页点击“重新加载”，再刷新已经打开的网页。
 
 浏览器内置页（例如新标签页、设置页、扩展商店和 `chrome://` 页面）禁止普通内容脚本注入，因此不能显示悬浮窗或读取页面观察。
 
@@ -294,10 +309,11 @@ python -m pytest backend\tests -q
 前端：
 
 ```powershell
-node --test frontend\*.test.js
+cd .\frontend
+npm test
 ```
 
-前端测试覆盖观察节点选择、DOM 控件补充、原生下拉框、动作微批次、滚动策略、循环检测、标签页交接、后台运行、窗口同步、会话 UI 状态、Markdown 表格、流式节奏和安全约束。
+前端测试会依次运行现有 Node 测试、TypeScript 类型检查、WXT 生产构建和 Manifest 权限对比。覆盖观察节点选择、DOM 控件补充、原生下拉框、动作微批次、滚动策略、循环检测、标签页交接、后台运行、窗口同步、会话 UI 状态、Markdown 表格、流式节奏和安全约束。
 
 ## 日志与排障
 

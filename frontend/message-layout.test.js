@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const css = fs.readFileSync(path.join(__dirname, "panel.css"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "src", "styles", "panel-runtime.css"), "utf8");
 
 assert.match(
   css,

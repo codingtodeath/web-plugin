@@ -37,6 +37,8 @@ backend/logs/*
 node_modules/
 dist/
 .wxt/
+.wxt-runtime/
+.output/
 coverage/
 *.tsbuildinfo
 

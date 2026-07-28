@@ -2,8 +2,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const panelHtml = fs.readFileSync(path.join(__dirname, "panel.html"), "utf8");
-const panelJs = fs.readFileSync(path.join(__dirname, "panel.js"), "utf8");
+const panelHtml = [
+  fs.readFileSync(path.join(__dirname, "src", "panel", "PanelApp.tsx"), "utf8"),
+  ...fs.readdirSync(path.join(__dirname, "src", "panel", "components"))
+    .filter((name) => name.endsWith(".tsx"))
+    .map((name) => fs.readFileSync(path.join(__dirname, "src", "panel", "components", name), "utf8")),
+].join("\n");
+const panelJs = fs.readFileSync(path.join(__dirname, "src", "controllers", "panel-controller.js"), "utf8");
 const background = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
 
 assert.doesNotMatch(panelHtml, /max-steps|unlimited-steps|限制步数/);

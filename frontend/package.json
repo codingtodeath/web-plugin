@@ -1,0 +1,30 @@
+{
+  "name": "superweb-extension",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepare:runtime": "node scripts/prepare-runtime.mjs",
+    "dev": "npm run prepare:runtime && wxt",
+    "build": "npm run prepare:runtime && wxt build",
+    "preview": "node scripts/preview-build.mjs",
+    "zip": "npm run prepare:runtime && wxt zip",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test:legacy": "node --test *.test.js",
+    "test": "npm run test:legacy && npm run typecheck && npm run build && node scripts/verify-build.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.2.2",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@wxt-dev/module-react": "^1.2.2",
+    "playwright-core": "^1.62.0",
+    "typescript": "^5.9.3",
+    "wxt": "^0.21.1"
+  }
+}

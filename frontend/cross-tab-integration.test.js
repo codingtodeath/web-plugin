@@ -2,10 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const panelHtml = fs.readFileSync(path.join(__dirname, "panel.html"), "utf8");
-const panelJs = fs.readFileSync(path.join(__dirname, "panel.js"), "utf8");
+const panelHtml = fs.readFileSync(path.join(__dirname, "src", "panel", "components", "AdvancedPopover.tsx"), "utf8");
+const panelJs = fs.readFileSync(path.join(__dirname, "src", "controllers", "panel-controller.js"), "utf8");
 const background = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "manifest.json"), "utf8"));
+const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "manifest.baseline.json"), "utf8"));
 const agent = fs.readFileSync(path.join(__dirname, "..", "backend", "app", "agent.py"), "utf8");
 
 assert.match(panelHtml, /id="cross-tab-execution"[^>]*type="checkbox"[^>]*role="switch"/);

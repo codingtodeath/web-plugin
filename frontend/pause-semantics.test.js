@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const panel = fs.readFileSync(path.join(__dirname, "panel.js"), "utf8");
+const panel = fs.readFileSync(path.join(__dirname, "src", "controllers", "panel-controller.js"), "utf8");
 const background = fs.readFileSync(path.join(__dirname, "background.js"), "utf8");
 const store = fs.readFileSync(path.join(__dirname, "..", "backend", "app", "session_store.py"), "utf8");
 

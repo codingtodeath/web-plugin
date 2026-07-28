@@ -1,0 +1,51 @@
+.shell {
+  isolation: isolate;
+}
+
+.sidebar {
+  position: relative;
+}
+
+.sidebar::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 34%;
+  content: "";
+  background: linear-gradient(transparent, rgb(101 175 255 / 55%));
+  pointer-events: none;
+}
+
+.chatPane {
+  position: relative;
+  background:
+    linear-gradient(90deg, rgb(101 175 255 / 4%) 0, transparent 24px),
+    var(--sw-canvas);
+}
+
+.header {
+  backdrop-filter: blur(14px);
+}
+
+.composer {
+  position: relative;
+}
+
+.bootstrapError {
+  display: grid;
+  gap: 4px;
+  margin: 12px 16px;
+  padding: 10px 12px;
+  border: 1px solid rgb(214 78 97 / 28%);
+  border-left: 3px solid var(--sw-danger);
+  border-radius: var(--sw-radius-control);
+  color: #8f2f40;
+  background: var(--sw-danger-soft);
+  font-size: 12px;
+}
+
+.bootstrapError span {
+  color: #a54d5b;
+  font-size: 11px;
+}
