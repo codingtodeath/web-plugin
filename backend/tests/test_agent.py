@@ -1,0 +1,93 @@
+import json
+
+import pytest
+
+from app.agent import parse_decision, validate_loop_review_decision
+
+
+def test_parse_answer_from_code_fence() -> None:
+    decision = parse_decision(
+        '```json\n{"type":"answer","page_summary":"问候页面","reason":"可以直接回答",'
+        '"highlight":[],"answer":"你好"}\n```'
+    )
+    assert decision.type == "answer"
+    assert decision.answer == "你好"
+
+
+def test_parse_click_action() -> None:
+    decision = parse_decision(
+        '{"type":"action","page_summary":"搜索结果页","reason":"打开搜索结果",'
+        '"highlight":["e3"],"action":{"name":"click","ref":"e3"}}'
+    )
+    assert decision.type == "action"
+    assert decision.action is not None
+    assert decision.action.ref == "e3"
+    assert decision.action.reason == "打开搜索结果"
+    assert len(decision.actions) == 1
+
+
+def test_parse_five_action_batch_and_collect_all_highlights() -> None:
+    actions = [
+        {"name": "type", "ref": f"e{index}", "text": str(index), "press_enter": False, "reason": f"字段 {index}"}
+        for index in range(1, 6)
+    ]
+    decision = parse_decision(
+        '{"type":"action","page_summary":"表单页","reason":"填写五个字段","highlight":[],"actions":'
+        + json.dumps(actions, ensure_ascii=False)
+        + "}"
+    )
+    assert len(decision.actions) == 5
+    assert decision.action == decision.actions[0]
+    assert decision.highlight == ["e1", "e2", "e3", "e4", "e5"]
+
+
+def test_reject_action_batch_larger_than_five() -> None:
+    actions = [
+        {"name": "click", "ref": f"e{index}", "reason": "点击"}
+        for index in range(1, 7)
+    ]
+    with pytest.raises(ValueError, match="at most 5"):
+        parse_decision(
+            '{"type":"action","page_summary":"页面","reason":"动作过多","highlight":[],"actions":'
+            + json.dumps(actions, ensure_ascii=False)
+            + "}"
+        )
+
+
+def test_reject_type_without_text() -> None:
+    with pytest.raises(ValueError):
+        parse_decision(
+            '{"type":"action","page_summary":"搜索页","reason":"输入查询",'
+            '"highlight":["e2"],"action":{"name":"type","ref":"e2"}}'
+        )
+
+
+def test_parse_note_and_file_actions() -> None:
+    note = parse_decision(
+        '{"type":"action","page_summary":"结果页","reason":"保存长程线索",'
+        '"highlight":[],"action":{"name":"note_write","key":"候选结果","content":"已找到三个候选项"}}'
+    )
+    assert note.action is not None
+    assert note.action.name == "note_write"
+
+    update = parse_decision(
+        '{"type":"action","page_summary":"结果页","reason":"整理交付物",'
+        '"highlight":[],"action":{"name":"file_update","file_id":"owned-1","content":"新版"}}'
+    )
+    assert update.action is not None
+    assert update.action.file_mode == "overwrite"
+
+
+def test_loop_review_accepts_only_explicit_verdicts() -> None:
+    loop = parse_decision(
+        '{"type":"answer","page_summary":"循环复核","reason":"页面未变化",'
+        '"highlight":[],"answer":" loop "}'
+    )
+    assert validate_loop_review_decision(loop).answer == "LOOP"
+
+    invalid = parse_decision(
+        '{"type":"answer","page_summary":"循环复核","reason":"不明确",'
+        '"highlight":[],"answer":"可能是"}'
+    )
+    with pytest.raises(ValueError):
+        validate_loop_review_decision(invalid)

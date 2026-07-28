@@ -1,0 +1,56 @@
+# Local reference and evaluation projects (not part of SuperWeb releases)
+AgentOccam/
+webarena-infinity/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Runtime data and logs
+backend/data/*
+backend/logs/*
+!backend/data/.gitkeep
+!backend/logs/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+*.log.*
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+.wxt/
+coverage/
+*.tsbuildinfo
+
+# Browser/evaluation artifacts
+browser-profile/
+user-data/
+screenshots/
+traces/
+test-results/
+playwright-report/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
