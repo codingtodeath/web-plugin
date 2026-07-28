@@ -177,8 +177,8 @@ python -m pip install -r .\backend\requirements-dev.txt
 
 1. 环境变量 `SUPERWEB_PYTHON` 指定的解释器。
 2. 仓库根目录 `.venv\Scripts\python.exe`。
-3. Windows Python Launcher `py -3`。
-4. `PATH` 中的 `python.exe`。
+3. 当前终端 `PATH` 中的 `python.exe`，包括已经激活的 Conda 或其他虚拟环境。
+4. Windows Python Launcher `py -3`。
 
 默认地址为：
 

@@ -17,30 +17,49 @@ set "PYTHON_ARGS="
 
 if defined SUPERWEB_PYTHON (
   set "PYTHON_EXE=%SUPERWEB_PYTHON%"
+  goto :python_selected
 ) else if exist "%PROJECT_ROOT%.venv\Scripts\python.exe" (
   set "PYTHON_EXE=%PROJECT_ROOT%.venv\Scripts\python.exe"
+  goto :python_selected
 ) else (
+  where python.exe >nul 2>&1
+  if not errorlevel 1 (
+    python.exe -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>&1
+    if not errorlevel 1 (
+      set "PYTHON_EXE=python.exe"
+      goto :python_selected
+    )
+  )
   where py.exe >nul 2>&1
   if not errorlevel 1 (
-    set "PYTHON_EXE=py.exe"
-    set "PYTHON_ARGS=-3"
-  ) else (
-    where python.exe >nul 2>&1
-    if not errorlevel 1 set "PYTHON_EXE=python.exe"
+    py.exe -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>&1
+    if not errorlevel 1 (
+      set "PYTHON_EXE=py.exe"
+      set "PYTHON_ARGS=-3"
+      goto :python_selected
+    )
   )
 )
 
 if not defined PYTHON_EXE (
-  echo [ERROR] Python 3 was not found.
-  echo Install Python 3.11 or newer, or set SUPERWEB_PYTHON to python.exe.
+  echo [ERROR] Python 3.11 or newer was not found.
+  echo Checked the active PATH environment first, then the Windows py launcher.
+  echo Install Python 3.11 or newer, activate the intended environment,
+  echo or set SUPERWEB_PYTHON to its python.exe path.
   goto :failed
 )
 
+:python_selected
 "%PYTHON_EXE%" %PYTHON_ARGS% -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>&1
 if errorlevel 1 (
   echo [ERROR] SuperWeb requires Python 3.11 or newer.
+  echo Selected command: "%PYTHON_EXE%" %PYTHON_ARGS%
+  "%PYTHON_EXE%" %PYTHON_ARGS% -c "import sys; print('Detected version:', '.'.join(map(str, sys.version_info[:3]))); print('Resolved path:', sys.executable)" 2>nul
   goto :failed
 )
+
+echo Using Python:
+"%PYTHON_EXE%" %PYTHON_ARGS% -c "import sys; print('  Version:', '.'.join(map(str, sys.version_info[:3]))); print('  Path:', sys.executable)"
 
 "%PYTHON_EXE%" %PYTHON_ARGS% -c "import os; port=int(os.environ['SUPERWEB_PORT']); assert 1 <= port <= 65535" >nul 2>&1
 if errorlevel 1 (
