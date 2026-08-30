@@ -74,7 +74,11 @@ function testTaskPreferencesAreScopedAndNormalizedByWindow() {
   });
   assert.deepEqual(taskPreferencesForWindow(state, 33), {
     actionMode: "action",
-    crossTabExecution: false,
+    crossTabExecution: true,
+  });
+  assert.deepEqual(normalizeTaskPreferences(null), {
+    actionMode: "action",
+    crossTabExecution: true,
   });
   assert.deepEqual(normalizeTaskPreferences({ actionMode: "invalid", crossTabExecution: true }), {
     actionMode: "action",

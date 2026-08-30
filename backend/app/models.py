@@ -73,7 +73,7 @@ class AgentRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list, max_length=10_000)
     page: PageContext
     browser_tabs: list[BrowserTabMetadata] = Field(default_factory=list, max_length=500)
-    cross_tab_execution: bool = False
+    cross_tab_execution: bool = True
     observations: list[Observation] = Field(default_factory=list, max_length=20)
     task_notes: list[TaskNote] = Field(default_factory=list, max_length=200)
     created_files: list[CreatedFile] = Field(default_factory=list, max_length=500)
@@ -91,10 +91,12 @@ class PetCue(BaseModel):
         "love", "cheer", "wave", "hug", "pout", "angry", "cry",
         "panic", "smug", "confused", "proud", "sparkly", "laugh",
         "nervous", "celebrate", "peek", "dance", "apologize",
-        "thinking", "cat", "kiss",
+        "thinking", "cat", "kiss", "relieved", "startled",
+        "mischievous", "drowsy", "dizzy", "grateful",
     ]
     duration_ms: int = Field(default=1_200, ge=180, le=5_000)
     reason: str | None = Field(default=None, max_length=500)
+    caption: str | None = Field(default=None, max_length=40)
 
 
 class BrowserAction(BaseModel):
@@ -122,9 +124,11 @@ class BrowserAction(BaseModel):
         "love", "cheer", "wave", "hug", "pout", "angry", "cry",
         "panic", "smug", "confused", "proud", "sparkly", "laugh",
         "nervous", "celebrate", "peek", "dance", "apologize",
-        "thinking", "cat", "kiss",
+        "thinking", "cat", "kiss", "relieved", "startled",
+        "mischievous", "drowsy", "dizzy", "grateful",
     ] | None = None
     duration_ms: int | None = Field(default=None, ge=180, le=5_000)
+    caption: str | None = Field(default=None, max_length=40)
 
     @model_validator(mode="after")
     def validate_action_arguments(self) -> "BrowserAction":
@@ -181,7 +185,7 @@ class PlanState(BaseModel):
     version: int = Field(default=1, ge=1)
     status: Literal["draft", "accepted", "running", "paused", "completed", "rejected", "cancelled"]
     current_step: int = Field(default=0, ge=0)
-    cross_tab_execution: bool = False
+    cross_tab_execution: bool = True
     steps: list[PlanStep] = Field(min_length=2, max_length=20)
     created_at: datetime
     updated_at: datetime
@@ -197,7 +201,7 @@ class PlanGenerateRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list, max_length=10_000)
     page: PageContext
     browser_tabs: list[BrowserTabMetadata] = Field(default_factory=list, max_length=500)
-    cross_tab_execution: bool = False
+    cross_tab_execution: bool = True
     task_notes: list[TaskNote] = Field(default_factory=list, max_length=200)
     created_files: list[CreatedFile] = Field(default_factory=list, max_length=500)
     llm: LLMConfig
@@ -260,6 +264,7 @@ class AgentDecision(BaseModel):
                         "expression": raw_action.get("expression"),
                         "duration_ms": raw_action.get("duration_ms", 1_200),
                         "reason": raw_action.get("reason"),
+                        "caption": raw_action.get("caption"),
                     })
                 continue
             browser_actions.append(raw_action)

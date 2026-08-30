@@ -20,5 +20,7 @@ assert.match(panel, /type: "UPDATE_TASK_PREFERENCES"/);
 assert.match(panel, /message\.type === "UI_TASK_PREFERENCES_CHANGED"/);
 assert.match(panel, /message\.tabIds[\s\S]*includes\(currentTabId\)/);
 assert.match(panel, /crossTabExecutionInput\.addEventListener\("change", publishTaskPreferences\)/);
+assert.match(uiState, /configuredCrossTab[\s\S]*?: true/);
+assert.match(panel, /sharedTaskPreferences\.actionMode === "ask"[\s\S]*crossTabExecutionInput\.checked = true/);
 
 console.log("task preferences integration tests passed");

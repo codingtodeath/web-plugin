@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS = {
   outputDirectory: "",
   backgroundExecution: false,
   petTheme: "cream",
+  petScale: 1.25,
+  petVisible: true,
 };
 const MAX_CAPTURED_AX_NODES = 10_000;
 const OBSERVATION_MIN_WAIT_MS = 700;
@@ -55,7 +57,8 @@ const PET_EXPRESSIONS = new Set([
   "love", "cheer", "wave", "hug", "pout", "angry", "cry",
   "panic", "smug", "confused", "proud", "sparkly", "laugh",
   "nervous", "celebrate", "peek", "dance", "apologize",
-  "thinking", "cat", "kiss",
+  "thinking", "cat", "kiss", "relieved", "startled",
+  "mischievous", "drowsy", "dizzy", "grateful",
 ]);
 const PET_THEMES = new Set(["cream", "cotton", "warm-gray"]);
 let uiStateQueue = Promise.resolve();
@@ -89,8 +92,18 @@ async function getUIState() {
     tabGeometries: SuperWebPanelGeometry.normalizeTabGeometries(saved.tabGeometries),
     taskPreferencesByWindow: SuperWebUIState.normalizeTaskPreferencesByWindow(saved.taskPreferencesByWindow),
     petPlacement: {
-      side: saved.petPlacement?.side === "left" ? "left" : "right",
-      yRatio: Math.min(1, Math.max(0, Number(saved.petPlacement?.yRatio) || 0.72)),
+      xRatio: Math.min(1, Math.max(
+        0,
+        Number.isFinite(Number(saved.petPlacement?.xRatio))
+          ? Number(saved.petPlacement.xRatio)
+          : saved.petPlacement?.side === "left" ? 0 : 1,
+      )),
+      yRatio: Math.min(1, Math.max(
+        0,
+        Number.isFinite(Number(saved.petPlacement?.yRatio))
+          ? Number(saved.petPlacement.yRatio)
+          : 1,
+      )),
     },
   };
 }
@@ -333,19 +346,29 @@ function normalizePetTheme(value) {
   return PET_THEMES.has(theme) ? theme : "cream";
 }
 
+function normalizePetScale(value) {
+  const scale = Number(value);
+  return Math.min(1.75, Math.max(0.75, Number.isFinite(scale) ? scale : 1.25));
+}
+
 function currentPetStateForWindow(windowId, runs = allAgentRuns()) {
   return SuperWebPetState.deriveWindowState(runs, windowId);
 }
 
 async function sendPetMessageToWindow(windowId, message = null) {
-  if (!Number.isInteger(windowId)) return;
+  if (!Number.isInteger(windowId)) return { attempted: 0, delivered: 0 };
   const state = await getUIState();
-  if (!SuperWebWindowSync.isWindowSynced(state, windowId)) return;
+  if (!SuperWebWindowSync.isWindowSynced(state, windowId)) return { attempted: 0, delivered: 0 };
   const tabs = await chrome.tabs.query({ windowId });
   const payload = message || petMessage(currentPetStateForWindow(windowId));
-  await Promise.all(tabs
-    .filter((tab) => Number.isInteger(tab.id))
-    .map((tab) => chrome.tabs.sendMessage(tab.id, payload).catch(() => {})));
+  const targets = tabs.filter((tab) => Number.isInteger(tab.id));
+  const results = await Promise.all(targets.map((tab) => (
+    chrome.tabs.sendMessage(tab.id, payload).then(() => true).catch(() => false)
+  )));
+  return {
+    attempted: targets.length,
+    delivered: results.filter(Boolean).length,
+  };
 }
 
 function queuePetBroadcast(delivery) {
@@ -657,6 +680,12 @@ function actionForHistory(action) {
   return recorded;
 }
 
+function actionForExecution(action) {
+  const executable = { ...(action || {}) };
+  delete executable.pet;
+  return executable;
+}
+
 function decisionActionList(decision) {
   const actions = Array.isArray(decision?.actions) && decision.actions.length
     ? decision.actions
@@ -749,16 +778,26 @@ function waitForPetExpression(durationMs, signal = null) {
 }
 
 async function deliverPetExpression(windowId, payload, timeoutMs = 800) {
-  let timer = null;
-  const delivery = sendPetMessageToWindow(windowId, payload)
-    .then(() => true)
-    .catch(() => false);
-  const timeout = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(false), timeoutMs);
-  });
-  const delivered = await Promise.race([delivery, timeout]);
-  if (timer) clearTimeout(timer);
-  return delivered;
+  let latest = { attempted: 0, delivered: 0 };
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    let timer = null;
+    const delivery = sendPetMessageToWindow(windowId, payload)
+      .catch(() => ({ attempted: 0, delivered: 0 }));
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+    });
+    const result = await Promise.race([delivery, timeout]);
+    if (timer) clearTimeout(timer);
+    if (!result) {
+      return { confirmed: false, attempts: attempt, timedOut: true, ...latest };
+    }
+    if (result) latest = result;
+    if (latest.delivered > 0) {
+      return { confirmed: true, attempts: attempt, timedOut: false, ...latest };
+    }
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+  return { confirmed: false, attempts: 3, timedOut: false, ...latest };
 }
 
 const PET_EXPRESSION_LABELS = {
@@ -770,7 +809,32 @@ const PET_EXPRESSION_LABELS = {
   smug: "得意", confused: "困惑", proud: "骄傲", sparkly: "闪亮",
   laugh: "大笑", nervous: "紧张", celebrate: "庆祝", peek: "探头",
   dance: "跳舞", apologize: "道歉", thinking: "思考",
-  cat: "猫猫", kiss: "亲亲",
+  cat: "猫猫", kiss: "亲亲", relieved: "松了一口气",
+  startled: "吓一跳", mischievous: "调皮", drowsy: "打瞌睡",
+  dizzy: "晕乎乎", grateful: "谢谢你",
+};
+
+const PET_EXPRESSION_CAPTIONS = {
+  neutral: ["在呢。", "随时可以开始。"],
+  happy: ["找到啦。", "进展不错。"],
+  shy: ["嘿嘿。", "有一点开心。"],
+  blink: ["我在听。", "还在这里。"],
+  wink: ["交给我吧。", "默契收到。"],
+  curious: ["让我看看。", "这里有点意思。"],
+  excited: ["出发吧。", "有新发现。"],
+  determined: ["开始行动。", "认真处理中。"],
+  thinking: ["让我想想。", "正在理清线索。"],
+  wave: ["嗨，我在这。", "收到啦。"],
+  success: ["顺利完成。", "搞定啦。"],
+  celebrate: ["完成！", "值得庆祝。"],
+  confused: ["这里要确认一下。", "再找找线索。"],
+  sad: ["遇到一点阻碍。", "我再想想办法。"],
+  relieved: ["呼，顺利。", "松一口气。"],
+  startled: ["欸？", "吓我一跳。"],
+  mischievous: ["嘿嘿。", "发现你啦。"],
+  drowsy: ["有一点困。", "眯一会儿。"],
+  dizzy: ["让我缓缓。", "有点晕乎。"],
+  grateful: ["谢谢你。", "收到你的心意。"],
 };
 
 const DEFAULT_ACTION_PET_EXPRESSIONS = {
@@ -794,7 +858,15 @@ function normalizePetCue(value, fallbackExpression = "happy") {
     expression,
     duration_ms: Math.min(5_000, Math.max(180, Number(source.duration_ms) || 1_200)),
     reason: String(source.reason || "").trim().slice(0, 500),
+    caption: String(source.caption || "").trim().slice(0, 40),
   };
+}
+
+function petCaption(cue) {
+  const generated = String(cue?.caption || "").trim();
+  const fixed = PET_EXPRESSION_CAPTIONS[cue?.expression] || [PET_EXPRESSION_LABELS[cue?.expression] || "我在。"];
+  if (generated && Math.random() < 0.62) return generated;
+  return fixed[Math.floor(Math.random() * fixed.length)];
 }
 
 function petCueForAction(action) {
@@ -823,45 +895,79 @@ async function resolvePetWindowId(windowId, tabId = null) {
   return Number.isInteger(resolvedWindowId) ? resolvedWindowId : null;
 }
 
-async function playPetCue(windowId, cue, tabId = null) {
+async function playPetCue(windowId, cue, tabId = null, logContext = {}) {
   const resolvedWindowId = await resolvePetWindowId(windowId, tabId);
   if (!Number.isInteger(resolvedWindowId)) {
     return { ok: false, message: "无法确定机器人所在的浏览器窗口" };
   }
   const normalized = normalizePetCue(cue);
-  const delivered = await deliverPetExpression(resolvedWindowId, {
+  const delivery = await deliverPetExpression(resolvedWindowId, {
     type: "PET_PLAY_EXPRESSION",
     expression: normalized.expression,
     duration_ms: normalized.duration_ms,
-    label: PET_EXPRESSION_LABELS[normalized.expression],
+    label: petCaption(normalized),
   });
-  return {
+  const result = {
     ok: true,
     message: `机器人已做出${PET_EXPRESSION_LABELS[normalized.expression]}表情`,
     expression: normalized.expression,
     duration_ms: normalized.duration_ms,
-    delivery_confirmed: delivered,
+    delivery_confirmed: delivery.confirmed,
+    delivery_attempts: delivery.attempts,
+    delivery_recipients: delivery.delivered,
+    delivery_targets: delivery.attempted,
+    delivery_timed_out: delivery.timedOut,
   };
+  void reportClientLog(
+    delivery.confirmed ? "info" : "warning",
+    "pet_expression_delivery_completed",
+    delivery.confirmed ? "桌宠表情已投递" : "桌宠表情未能投递到页面",
+    {
+      ...logContext,
+      tabId: Number.isInteger(Number(tabId)) ? Number(tabId) : null,
+      windowId: resolvedWindowId,
+      expression: normalized.expression,
+      durationMs: normalized.duration_ms,
+      deliveryConfirmed: delivery.confirmed,
+      deliveryAttempts: delivery.attempts,
+      deliveryRecipients: delivery.delivered,
+      deliveryTargets: delivery.attempted,
+      deliveryTimedOut: delivery.timedOut,
+    },
+  );
+  return result;
 }
 
-async function playPetCueSequence(windowId, cues, tabId = null, signal = null) {
+async function playPetCueSequence(windowId, cues, tabId = null, signal = null, logContext = {}) {
   const results = [];
-  for (const cue of cues) {
+  for (let index = 0; index < cues.length; index += 1) {
+    const cue = cues[index];
     signal?.throwIfAborted?.();
     const normalized = normalizePetCue(cue);
-    const delivery = playPetCue(windowId, normalized, tabId);
+    const delivery = playPetCue(windowId, normalized, tabId, {
+      ...logContext,
+      sequenceIndex: index + 1,
+      sequenceCount: cues.length,
+    });
     await waitForPetExpression(normalized.duration_ms, signal);
     results.push(await delivery);
   }
   return results;
 }
 
-function playPetCueForAction(windowId, action, tabId = null) {
-  return playPetCue(windowId, petCueForAction(action), tabId);
+function playPetCueForAction(windowId, action, tabId = null, logContext = {}) {
+  return playPetCue(windowId, petCueForAction(action), tabId, logContext);
 }
 
-async function executeDecisionPetCues(windowId, decision, tabId = null, signal = null, fallback = "happy") {
-  return playPetCueSequence(windowId, decisionPetCues(decision, fallback), tabId, signal);
+async function executeDecisionPetCues(
+  windowId,
+  decision,
+  tabId = null,
+  signal = null,
+  fallback = "happy",
+  logContext = {},
+) {
+  return playPetCueSequence(windowId, decisionPetCues(decision, fallback), tabId, signal, logContext);
 }
 
 async function executeExplicitDecisionPetCues(
@@ -870,9 +976,10 @@ async function executeExplicitDecisionPetCues(
   tabId = null,
   signal = null,
   fallback = "happy",
+  logContext = {},
 ) {
   const cues = explicitDecisionPetCues(decision, fallback);
-  return cues.length ? playPetCueSequence(windowId, cues, tabId, signal) : [];
+  return cues.length ? playPetCueSequence(windowId, cues, tabId, signal, logContext) : [];
 }
 
 async function executePetExpressionAction(windowId, action, tabId = null, signal = null) {
@@ -880,6 +987,7 @@ async function executePetExpressionAction(windowId, action, tabId = null, signal
     expression: action?.expression,
     duration_ms: action?.duration_ms,
     reason: action?.reason,
+    caption: action?.caption,
   }], tabId, signal);
   return result;
 }
@@ -1019,6 +1127,7 @@ function reportActionFailure(tabId, action, result, context = {}) {
       actionName: String(action?.name || "unknown"),
       sessionId: context.sessionId || null,
       runId: context.runId || null,
+      clickDiagnostics: summarizeClickDiagnostics(result?.click_diagnostics),
     },
   );
 }
@@ -1096,6 +1205,40 @@ function actionResultLogSummary(result) {
     batchInterruptReason: result?.batch_interrupt_reason || null,
     scrollChanged: typeof result?.semantic_changed === "boolean" ? result.semantic_changed : null,
     atBoundary: typeof result?.at_boundary === "boolean" ? result.at_boundary : null,
+    panelPassthroughApplied: typeof result?.panel_passthrough_applied === "boolean"
+      ? result.panel_passthrough_applied
+      : null,
+    clickDiagnostics: summarizeClickDiagnostics(result?.click_diagnostics),
+  };
+}
+
+function summarizeClickDiagnostics(value) {
+  if (!value || typeof value !== "object") return null;
+  const safeInteger = (input) => {
+    const number = Number(input);
+    return Number.isFinite(number) ? Math.max(0, Math.round(number)) : null;
+  };
+  const safeText = (input, maxLength = 120) => (
+    typeof input === "string" ? input.slice(0, maxLength) : null
+  );
+  const blockers = Array.isArray(value.blockers)
+    ? value.blockers.slice(0, 5).map((blocker) => ({
+      tag: safeText(blocker?.tag, 40),
+      role: safeText(blocker?.role, 80),
+      id: safeText(blocker?.id, 80),
+      className: safeText(blocker?.className, 120),
+    }))
+    : [];
+  return {
+    strategy: safeText(value.strategy, 80),
+    rectCount: safeInteger(value.rect_count),
+    visibleRectCount: safeInteger(value.visible_rect_count),
+    candidateCount: safeInteger(value.candidate_count),
+    testedCount: safeInteger(value.tested_count),
+    selectedRectIndex: safeInteger(value.selected_rect_index),
+    selectedSample: safeText(value.selected_sample, 40),
+    coordinateSpace: safeText(value.coordinate_space, 40),
+    blockers,
   };
 }
 
@@ -1427,7 +1570,14 @@ function watchForTabOpenedByClick(sourceTab, beforeTabIds) {
       finish(tab);
     };
     chrome.tabs.onCreated.addListener(listener);
-    timer = setTimeout(() => finish(null), NEW_TAB_DETECTION_TIMEOUT_MS);
+    timer = setTimeout(() => {
+      void chrome.tabs.query({ windowId: sourceTab.windowId })
+        .then((tabs) => {
+          const candidates = tabs.filter((tab) => !beforeTabIds.has(tab.id));
+          finish(SuperWebTabHandoff.selectOpenedTab(candidates, sourceTab.id));
+        })
+        .catch(() => finish(null));
+    }, NEW_TAB_DETECTION_TIMEOUT_MS);
   });
   return {
     promise,
@@ -1439,6 +1589,7 @@ function watchForTabOpenedByClick(sourceTab, beforeTabIds) {
 
 async function executeAccessibilityAction(tabId, action, executionScope = {}) {
   let openedTabWatcher = null;
+  let clickDiagnostics = null;
   try {
     if (action.name === "switch_tab") {
       if (!executionScope.crossTabExecution) {
@@ -1541,22 +1692,108 @@ async function executeAccessibilityAction(tabId, action, executionScope = {}) {
             }
             if (this.matches(":disabled,[aria-disabled='true']")) return {ok:false,message:"目标元素当前已禁用"};
             this.scrollIntoView({block:"center",behavior:"auto"});
-            const rect = this.getBoundingClientRect();
-            if (rect.width <= 0 || rect.height <= 0) return {ok:false,message:"目标元素没有可点击区域"};
-            const x = Math.min(innerWidth - 1, Math.max(0, rect.left + rect.width / 2));
-            const y = Math.min(innerHeight - 1, Math.max(0, rect.top + rect.height / 2));
-            const hit = document.elementFromPoint(x, y);
-            if (hit && hit !== this && !this.contains(hit)) {
-              return {ok:false,message:"目标元素被其他页面内容遮挡"};
+            const viewportWidth = Math.max(0, Number(innerWidth) || 0);
+            const viewportHeight = Math.max(0, Number(innerHeight) || 0);
+            const sourceRects = Array.from(this.getClientRects());
+            const visibleRects = sourceRects.map((rect, index) => {
+              const left = Math.max(0, Number(rect.left) || 0);
+              const top = Math.max(0, Number(rect.top) || 0);
+              const right = Math.min(viewportWidth, Number(rect.right) || 0);
+              const bottom = Math.min(viewportHeight, Number(rect.bottom) || 0);
+              return {index,left,top,right,bottom,width:right-left,height:bottom-top};
+            }).filter((rect) => rect.width > 0 && rect.height > 0);
+            const diagnostics = {
+              strategy:"client_rect_candidates",
+              rect_count:sourceRects.length,
+              visible_rect_count:visibleRects.length,
+              candidate_count:0,
+              tested_count:0,
+              selected_rect_index:null,
+              selected_sample:null,
+              blockers:[],
+            };
+            if (!visibleRects.length) {
+              return {ok:false,message:"目标元素没有可点击区域",click_diagnostics:diagnostics};
             }
-            return {ok:true};
+            const samples = [
+              ["center",0.5,0.5],
+              ["left",0.25,0.5],
+              ["right",0.75,0.5],
+              ["top",0.5,0.25],
+              ["bottom",0.5,0.75],
+            ];
+            const candidates = [];
+            const seen = new Set();
+            for (const rect of visibleRects) {
+              for (const [sample,rx,ry] of samples) {
+                const x = Math.min(viewportWidth - 0.5, Math.max(0.5, rect.left + rect.width * rx));
+                const y = Math.min(viewportHeight - 0.5, Math.max(0.5, rect.top + rect.height * ry));
+                const key = Math.round(x * 2) + ":" + Math.round(y * 2);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                candidates.push({x,y,rectIndex:rect.index,sample});
+              }
+            }
+            diagnostics.candidate_count = candidates.length;
+            const describeHit = (hit) => ({
+              tag:String(hit?.tagName || "").toLowerCase().slice(0,40),
+              role:String(hit?.getAttribute?.("role") || "").slice(0,80),
+              id:String(hit?.id || "").slice(0,80),
+              className:typeof hit?.className === "string" ? hit.className.slice(0,120) : "",
+            });
+            for (const candidate of candidates) {
+              diagnostics.tested_count += 1;
+              const hit = document.elementFromPoint(candidate.x, candidate.y);
+              if (hit === this || (hit && this.contains(hit))) {
+                diagnostics.selected_rect_index = candidate.rectIndex;
+                diagnostics.selected_sample = candidate.sample;
+                const sourceRect = sourceRects[candidate.rectIndex];
+                const sourceWidth = Math.max(0, Number(sourceRect?.width) || (Number(sourceRect?.right) || 0) - (Number(sourceRect?.left) || 0));
+                const sourceHeight = Math.max(0, Number(sourceRect?.height) || (Number(sourceRect?.bottom) || 0) - (Number(sourceRect?.top) || 0));
+                return {
+                  ok:true,
+                  x:candidate.x,
+                  y:candidate.y,
+                  x_ratio:sourceWidth > 0 ? (candidate.x - Number(sourceRect.left || 0)) / sourceWidth : 0.5,
+                  y_ratio:sourceHeight > 0 ? (candidate.y - Number(sourceRect.top || 0)) / sourceHeight : 0.5,
+                  click_diagnostics:diagnostics,
+                };
+              }
+              if (diagnostics.blockers.length < 5) diagnostics.blockers.push(describeHit(hit));
+            }
+            return {ok:false,message:"目标元素被其他页面内容遮挡",click_diagnostics:diagnostics};
           }`,
           returnByValue: true,
         });
-        if (prepared?.exceptionDetails || prepared?.result?.value?.ok === false) {
-          throw new Error(prepared?.exceptionDetails?.text || prepared?.result?.value?.message || "点击执行失败");
+        if (prepared?.exceptionDetails) {
+          throw new Error(prepared.exceptionDetails.text || "点击执行失败");
         }
-        if (prepared?.result?.value?.handled) return prepared.result.value;
+        const preparedValue = prepared?.result?.value || {};
+        clickDiagnostics = preparedValue.click_diagnostics || null;
+        if (preparedValue.ok === false) return preparedValue;
+        if (preparedValue.handled) return preparedValue;
+        if (Number.isFinite(preparedValue.x) && Number.isFinite(preparedValue.y)) {
+          let x = preparedValue.x;
+          let y = preparedValue.y;
+          const contentQuads = await send("DOM.getContentQuads", { backendNodeId }).catch(() => null);
+          const selectedRectIndex = Number(preparedValue.click_diagnostics?.selected_rect_index);
+          const quad = Number.isInteger(selectedRectIndex)
+            ? contentQuads?.quads?.[selectedRectIndex]
+            : null;
+          if (Array.isArray(quad) && quad.length >= 8) {
+            const xRatio = Math.min(1, Math.max(0, Number(preparedValue.x_ratio) || 0));
+            const yRatio = Math.min(1, Math.max(0, Number(preparedValue.y_ratio) || 0));
+            x = quad[0] + (quad[2] - quad[0]) * xRatio + (quad[6] - quad[0]) * yRatio;
+            y = quad[1] + (quad[3] - quad[1]) * xRatio + (quad[7] - quad[1]) * yRatio;
+            clickDiagnostics.coordinate_space = "main_frame_content_quad";
+          } else {
+            clickDiagnostics.coordinate_space = "resolved_object_viewport";
+          }
+          await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+          await send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+          await send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+          return { ok: true, message: "点击已执行" };
+        }
         const box = await send("DOM.getBoxModel", { backendNodeId }).catch(() => null);
         const quad = box?.model?.border || box?.model?.content;
         if (Array.isArray(quad) && quad.length >= 8) {
@@ -1655,7 +1892,11 @@ async function executeAccessibilityAction(tabId, action, executionScope = {}) {
     }
     return result;
   } catch (error) {
-    return { ok: false, message: error.message || String(error) };
+    return {
+      ok: false,
+      message: error.message || String(error),
+      ...(clickDiagnostics ? { click_diagnostics: clickDiagnostics } : {}),
+    };
   } finally {
     openedTabWatcher?.dispose();
   }
@@ -1678,7 +1919,8 @@ async function executePageAction(tabId, action, executionScope = {}) {
   if (!needsPassthrough) return executeAccessibilityAction(tabId, action, executionScope);
   const passthroughApplied = await setPanelInputPassthrough(tabId, true);
   try {
-    return await executeAccessibilityAction(tabId, action, executionScope);
+    const result = await executeAccessibilityAction(tabId, action, executionScope);
+    return { ...result, panel_passthrough_applied: passthroughApplied };
   } finally {
     if (passthroughApplied) await setPanelInputPassthrough(tabId, false);
   }
@@ -2196,7 +2438,12 @@ async function runAgentLoop(message) {
     });
     addTokenUsage(usage, decision.usage);
     if (decision.type !== "answer" || !decision.answer) throw new Error("Ask 模式下模型没有返回回答");
-    await executeDecisionPetCues(message.scopeWindowId, decision, currentTabId, null, "happy");
+    await executeDecisionPetCues(message.scopeWindowId, decision, currentTabId, null, "happy", {
+      sessionId: message.sessionId,
+      runId: message.runId,
+      phase: "answer_sequence",
+      decisionRound: 1,
+    });
     return {
       answer: decision.answer,
       steps,
@@ -2221,7 +2468,12 @@ async function runAgentLoop(message) {
     addTokenUsage(usage, decision.usage);
 
     if (decision.type === "answer") {
-      await executeDecisionPetCues(message.scopeWindowId, decision, currentTabId, null, "happy");
+      await executeDecisionPetCues(message.scopeWindowId, decision, currentTabId, null, "happy", {
+        sessionId: message.sessionId,
+        runId: message.runId,
+        phase: "answer_sequence",
+        decisionRound: index + 1,
+      });
       return {
         answer: decision.answer,
         steps,
@@ -2243,6 +2495,12 @@ async function runAgentLoop(message) {
       currentTabId,
       null,
       "happy",
+      {
+        sessionId: message.sessionId,
+        runId: message.runId,
+        phase: "action_prelude",
+        decisionRound: index + 1,
+      },
     );
 
     const batchOriginPage = page;
@@ -2291,12 +2549,19 @@ async function runAgentLoop(message) {
 
       const workspaceAction = isWorkspaceAction(action);
       const petExpressionAction = isPetExpressionAction(action);
-      const executionAction = actionForHistory(action);
+      const executionAction = actionForExecution(action);
       const scrollRejection = workspaceAction || petExpressionAction
         ? null
         : SuperWebScrollPolicy.rejectScrollIfNeeded(scrollPolicy, action, page);
       if (!petExpressionAction) {
-        void playPetCueForAction(message.scopeWindowId, action, currentTabId).catch(() => {});
+        void playPetCueForAction(message.scopeWindowId, action, currentTabId, {
+          sessionId: message.sessionId,
+          runId: message.runId,
+          phase: "action_companion",
+          decisionRound: index + 1,
+          actionStep: steps.length + 1,
+          actionName: action.name,
+        }).catch(() => {});
       }
       let result = workspaceAction
         ? await executeWorkspaceAction(message.sessionPath, executionAction, message.settings)
@@ -2436,6 +2701,12 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       currentTabId,
       signal,
       "happy",
+      {
+        sessionId: message.sessionId,
+        runId: message.runId,
+        phase: "answer_sequence",
+        decisionRound: 1,
+      },
     );
     progress.finalObservation = SuperWebSemanticHistory.buildObservationMemory(page, decisionMetadata || {});
     progress.finalReason = decisionMetadata?.reason || "";
@@ -2534,6 +2805,12 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
         currentTabId,
         signal,
         "happy",
+        {
+          sessionId: message.sessionId,
+          runId: message.runId,
+          phase: "answer_sequence",
+          decisionRound: index + 1,
+        },
       );
       progress.finalObservation = SuperWebSemanticHistory.buildObservationMemory(page, decisionMetadata || {});
       progress.finalReason = decisionMetadata?.reason || "";
@@ -2557,6 +2834,12 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       currentTabId,
       signal,
       "happy",
+      {
+        sessionId: message.sessionId,
+        runId: message.runId,
+        phase: "action_prelude",
+        decisionRound: index + 1,
+      },
     );
 
     const batchOriginPage = page;
@@ -2628,12 +2911,19 @@ async function runAgentStreamLoop(message, emit, signal, progress) {
       await emit({ type: "action_started", action: recordedAction });
       const workspaceAction = isWorkspaceAction(action);
       const petExpressionAction = isPetExpressionAction(action);
-      const executionAction = actionForHistory(action);
+      const executionAction = actionForExecution(action);
       const scrollRejection = workspaceAction || petExpressionAction
         ? null
         : SuperWebScrollPolicy.rejectScrollIfNeeded(scrollPolicy, action, page);
       if (!petExpressionAction) {
-        void playPetCueForAction(message.scopeWindowId, action, currentTabId).catch(() => {});
+        void playPetCueForAction(message.scopeWindowId, action, currentTabId, {
+          sessionId: message.sessionId,
+          runId: message.runId,
+          phase: "action_companion",
+          decisionRound: index + 1,
+          actionStep,
+          actionName: action.name,
+        }).catch(() => {});
       }
       let result = workspaceAction
         ? await executeWorkspaceAction(message.sessionPath, executionAction, message.settings)
@@ -3243,7 +3533,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     Promise.all([
       ensureWindowSyncInitialized().then(() => getUIState()),
       getTabZoom(sender.tab.id),
-      chrome.storage.local.get({ petTheme: DEFAULT_SETTINGS.petTheme }),
+      chrome.storage.local.get({
+        petTheme: DEFAULT_SETTINGS.petTheme,
+        petScale: DEFAULT_SETTINGS.petScale,
+        petVisible: DEFAULT_SETTINGS.petVisible,
+      }),
     ])
       .then(async ([state, zoomFactor, settings]) => {
         const panel = effectivePanelState(state, sender.tab.windowId, sender.tab.id);
@@ -3255,6 +3549,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           petEnabled: SuperWebWindowSync.isWindowSynced(state, sender.tab.windowId),
           petPlacement: state.petPlacement,
           petTheme: normalizePetTheme(settings.petTheme),
+          petScale: normalizePetScale(settings.petScale),
+          petVisible: settings.petVisible !== false,
           petState: petMessage(currentPetStateForWindow(sender.tab.windowId)),
         });
       })
@@ -3338,13 +3634,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "PET_PLACEMENT_CHANGED") {
-    const side = message.placement?.side === "left" ? "left" : "right";
-    const yRatio = Math.min(1, Math.max(0, Number(message.placement?.yRatio) || 0.72));
-    updateUIState((current) => ({ ...current, petPlacement: { side, yRatio } }))
+    const xRatio = Math.min(1, Math.max(0, Number(message.placement?.xRatio) || 0));
+    const yRatio = Math.min(1, Math.max(0, Number(message.placement?.yRatio) || 0));
+    updateUIState((current) => ({ ...current, petPlacement: { xRatio, yRatio } }))
       .then(async () => {
-        await broadcastToTabs({ type: "SET_PET_PLACEMENT", placement: { side, yRatio } });
+        await broadcastToTabs({ type: "SET_PET_PLACEMENT", placement: { xRatio, yRatio } });
         sendResponse({ ok: true });
       })
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "PET_SCALE_CHANGED") {
+    chrome.storage.local.set({ petScale: normalizePetScale(message.scale) })
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+
+  if (message.type === "PET_VISIBILITY_CHANGED") {
+    chrome.storage.local.set({ petVisible: message.visible !== false })
+      .then(() => sendResponse({ ok: true }))
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
@@ -3882,33 +4192,42 @@ async function preparePanelHandoff(run, targetTabId) {
   await broadcastPanelVisibility(state);
 }
 
-async function transferRunToTab(run, newTabId) {
-  const oldTabId = run.tabId;
-  if (!newTabId || newTabId === oldTabId) return;
-  const sourceTab = await chrome.tabs.get(oldTabId).catch(() => null);
-  const targetTab = await chrome.tabs.get(newTabId).catch(() => null);
-  if (run.crossTabExecution) {
-    if (!targetTab || targetTab.windowId !== run.scopeWindowId) {
-      throw new Error("新页面不属于当前任务的浏览器窗口，跨标签页任务不会跨窗口接管");
-    }
-    const occupied = agentRunRegistry.activeForTab(newTabId, run.sessionId);
-    if (occupied) throw new Error("新标签页正在执行另一个会话任务");
-    moveRegisteredRun(run, newTabId);
-    run.pendingTargetTabId = null;
-    run.navigationGuardUntil = 0;
-    reconcileRunPorts(run);
-    for (const port of run.ports) sendRunSnapshot(port, run);
-    broadcastRunStates();
-    void reportClientLog("info", "cross_tab_navigation_handoff", "跨标签页任务已在后台接管新标签页", {
+async function hydratePanelAfterTabHandoff(run, oldTabId, newTabId) {
+  const contentReady = await openPanelWhenReady(newTabId);
+  const targetPort = contentReady ? await waitForPanelPort(newTabId) : null;
+  if (contentReady && targetPort) {
+    void reportClientLog("info", "tab_handoff_panel_ready", "新标签页悬浮窗已完成接管", {
       sessionId: run.sessionId,
       requestId: run.requestId,
-      scopeWindowId: run.scopeWindowId,
       fromTabId: oldTabId,
       toTabId: newTabId,
     });
     return;
   }
-  const activateTarget = !run.backgroundExecution || Boolean(sourceTab?.active);
+  void reportClientLog("warning", "tab_handoff_panel_delayed", "新标签页悬浮窗尚未就绪，任务已继续在新页面运行", {
+    sessionId: run.sessionId,
+    requestId: run.requestId,
+    fromTabId: oldTabId,
+    toTabId: newTabId,
+    contentReady,
+    targetPortReady: Boolean(targetPort),
+  });
+}
+
+async function transferRunToTab(run, newTabId) {
+  const oldTabId = run.tabId;
+  if (!newTabId || newTabId === oldTabId) return;
+  const sourceTab = await chrome.tabs.get(oldTabId).catch(() => null);
+  const targetTab = await chrome.tabs.get(newTabId).catch(() => null);
+  if (!targetTab || targetTab.windowId !== run.scopeWindowId) {
+    throw new Error("点击打开的新页面不属于当前任务的浏览器窗口，无法接管任务");
+  }
+  const occupied = agentRunRegistry.activeForTab(newTabId, run.sessionId);
+  if (occupied) throw new Error("新标签页正在执行另一个会话任务");
+  const activateTarget = SuperWebTabHandoff.shouldFollowOpenedTab({
+    sourceWasActive: run.clickStartedInActiveTab || Boolean(sourceTab?.active),
+    targetIsActive: Boolean(targetTab.active),
+  });
   run.pendingTargetTabId = newTabId;
   run.navigationGuardUntil = Math.max(run.navigationGuardUntil || 0, Date.now() + TAB_HANDOFF_GUARD_MS);
   void reportClientLog("info", "tab_handoff_started", "开始将任务交接到新标签页", {
@@ -3916,27 +4235,22 @@ async function transferRunToTab(run, newTabId) {
     requestId: run.requestId,
     fromTabId: oldTabId,
     toTabId: newTabId,
+    crossTabExecution: Boolean(run.crossTabExecution),
+    sourceWasActive: Boolean(run.clickStartedInActiveTab),
+    targetWasActive: Boolean(targetTab.active),
+    activateTarget,
   });
 
-  await preparePanelHandoff(run, newTabId);
-  if (activateTarget) await chrome.tabs.update(newTabId, { active: true }).catch(() => {});
-  const contentReady = await openPanelWhenReady(newTabId);
-  const targetPort = contentReady ? await waitForPanelPort(newTabId) : null;
-  const panelReady = Boolean(contentReady && targetPort);
-  if (!panelReady) {
-    void reportClientLog("warning", "tab_handoff_timeout", "新标签页未能加载扩展悬浮窗，已保留原页面窗口", {
+  await preparePanelHandoff(run, newTabId).catch((error) => {
+    void reportClientError("tab_handoff_panel_prepare_failed", error, {
       sessionId: run.sessionId,
       requestId: run.requestId,
       fromTabId: oldTabId,
       toTabId: newTabId,
     });
-    throw new Error("新页面不支持加载扩展悬浮窗，任务仍保留在原页面");
-  }
-
-  const occupied = agentRunRegistry.activeForTab(newTabId, run.sessionId);
-  if (occupied) {
-    occupied.cancelMessage = "任务目标标签页已被另一个任务占用，旧任务已结束";
-    occupied.controller.abort();
+  });
+  if (activateTarget && !targetTab.active) {
+    await chrome.tabs.update(newTabId, { active: true }).catch(() => {});
   }
   moveRegisteredRun(run, newTabId);
   run.pendingTargetTabId = null;
@@ -3944,12 +4258,22 @@ async function transferRunToTab(run, newTabId) {
   reconcileRunPorts(run);
   for (const port of run.ports) sendRunSnapshot(port, run);
   broadcastRunStates();
+  void hydratePanelAfterTabHandoff(run, oldTabId, newTabId).catch((error) => {
+    void reportClientError("tab_handoff_panel_hydration_failed", error, {
+      sessionId: run.sessionId,
+      requestId: run.requestId,
+      fromTabId: oldTabId,
+      toTabId: newTabId,
+    });
+  });
 
-  void reportClientLog("info", "tab_handoff_committed", "新标签页已接管任务和悬浮窗", {
+  void reportClientLog("info", "tab_handoff_committed", "新标签页已接管任务", {
     sessionId: run.sessionId,
     requestId: run.requestId,
     fromTabId: oldTabId,
     toTabId: newTabId,
+    crossTabExecution: Boolean(run.crossTabExecution),
+    focusFollowed: activateTarget,
   });
 }
 
@@ -3985,6 +4309,8 @@ async function handleRunEvent(run, event) {
     run.actionInProgress = true;
     run.activeActionName = event.action?.name || null;
     if (run.activeActionName === "click") {
+      const actionTab = await chrome.tabs.get(run.tabId).catch(() => null);
+      run.clickStartedInActiveTab = Boolean(actionTab?.active);
       run.pendingTargetTabId = null;
       run.navigationGuardUntil = Date.now() + TAB_HANDOFF_GUARD_MS;
       run.handoffPauseLogged = false;
@@ -3993,6 +4319,7 @@ async function handleRunEvent(run, event) {
   if (event.type === "action_completed") {
     run.actionInProgress = false;
     run.activeActionName = null;
+    run.clickStartedInActiveTab = false;
   }
   if (event.type === "context_compaction_started") run.compacting = true;
   if (event.type === "context_compaction_completed") run.compacting = false;
@@ -4111,6 +4438,7 @@ async function startAgentRun(port, tabId, message) {
     executionState: restoreExecutionWindow ? normalizeExecutionState(pauseContext.executionState) : null,
     actionInProgress: false,
     activeActionName: null,
+    clickStartedInActiveTab: false,
     compacting: false,
     pendingTargetTabId: null,
     navigationGuardUntil: 0,
@@ -4337,6 +4665,22 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       theme: normalizePetTheme(changes.petTheme.newValue),
     }).catch((error) => {
       void reportClientError("pet_theme_setting_apply_failed", error);
+    });
+  }
+  if (changes.petScale) {
+    void broadcastToTabs({
+      type: "SET_PET_SCALE",
+      scale: normalizePetScale(changes.petScale.newValue),
+    }).catch((error) => {
+      void reportClientError("pet_scale_setting_apply_failed", error);
+    });
+  }
+  if (changes.petVisible) {
+    void broadcastToTabs({
+      type: "SET_PET_VISIBILITY",
+      visible: changes.petVisible.newValue !== false,
+    }).catch((error) => {
+      void reportClientError("pet_visibility_setting_apply_failed", error);
     });
   }
 });

@@ -31,7 +31,11 @@
     return "pause";
   }
 
-  const api = { pauseDecision, selectOpenedTab };
+  function shouldFollowOpenedTab({ sourceWasActive, targetIsActive }) {
+    return Boolean(sourceWasActive || targetIsActive);
+  }
+
+  const api = { pauseDecision, selectOpenedTab, shouldFollowOpenedTab };
   scope.SuperWebTabHandoff = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 }(typeof self !== "undefined" ? self : globalThis));

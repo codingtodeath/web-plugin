@@ -22,6 +22,7 @@ for (const relativePath of [
   "background.js",
   "content.js",
   "pet-state.js",
+  "pet-behavior.js",
   "pet-host.js",
   "pet-host.css",
   "panel.html",

@@ -35,8 +35,10 @@ test("palettes use a restrained base glow and localized emotion colors", () => {
   assert.match(petCss, /:host\(\[data-pet-theme="cotton"\]\)/);
   assert.match(petCss, /:host\(\[data-pet-theme="warm-gray"\]\)/);
   assert.match(petCss, /--pet-line: #f7f2ea/);
-  assert.match(petCss, /--pet-glow: rgba\(255, 238, 218, \.18\)/);
-  assert.match(petCss, /drop-shadow\(0 0 4px var\(--pet-glow\)\)/);
+  assert.match(petCss, /--pet-outline: rgba\(54, 48, 45, \.62\)/);
+  assert.match(petCss, /--pet-glow: rgba\(255, 224, 192, \.28\)/);
+  assert.match(petCss, /drop-shadow\(0 0 \.65px var\(--pet-outline\)\)/);
+  assert.match(petCss, /drop-shadow\(0 0 3\.2px var\(--pet-glow\)\)/);
   assert.match(petCss, /\.pet\[data-expression="cry"\] \.pet__tears/);
   assert.match(petCss, /\.pet\[data-expression="love"\] \.pet__heart/);
   assert.doesNotMatch(petCss, /--pet-glow: rgba\([^;]+,\s*\.(?:6|7|8|9)\d*\)/);

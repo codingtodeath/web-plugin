@@ -23,6 +23,8 @@
   let petEnabled = false;
   let petPlacement = null;
   let petTheme = "cream";
+  let petScale = 1.25;
+  let petVisible = true;
   let latestPetState = null;
 
   function requestPetState() {
@@ -45,6 +47,8 @@
     petController = globalThis.SuperWebPetHost.mount({
       placement: petPlacement,
       theme: petTheme,
+      scale: petScale,
+      visible: petVisible,
       pageZoom,
       onActivate() {
         try {
@@ -61,6 +65,22 @@
           chrome.runtime.sendMessage({ type: "PET_PLACEMENT_CHANGED", placement }).catch(() => {});
         } catch {
           // Keep the local placement when the extension context is stale.
+        }
+      },
+      onScaleChange(scale) {
+        petScale = scale;
+        try {
+          chrome.runtime.sendMessage({ type: "PET_SCALE_CHANGED", scale }).catch(() => {});
+        } catch {
+          // Keep the local scale when the extension context is stale.
+        }
+      },
+      onVisibilityChange(visible) {
+        petVisible = visible;
+        try {
+          chrome.runtime.sendMessage({ type: "PET_VISIBILITY_CHANGED", visible }).catch(() => {});
+        } catch {
+          // The settings page can restore a locally hidden pet.
         }
       },
       onRequestState: requestPetState,
@@ -586,6 +606,16 @@
         ensurePet()?.setTheme(petTheme);
         sendResponse({ ok: true });
       }
+      if (message.type === "SET_PET_SCALE") {
+        petScale = Number(message.scale) || 1.25;
+        ensurePet()?.setScale(petScale);
+        sendResponse({ ok: true });
+      }
+      if (message.type === "SET_PET_VISIBILITY") {
+        petVisible = message.visible !== false;
+        ensurePet()?.setVisible(petVisible);
+        sendResponse({ ok: true });
+      }
       if (message.type === "SUPERWEB_SET_PET_CAPTURE_VISIBILITY") {
         petController?.setCaptureVisible(message.visible !== false);
         sendResponse({ ok: true });
@@ -616,6 +646,8 @@
     petEnabled = Boolean(response?.petEnabled);
     petPlacement = response?.petPlacement || null;
     petTheme = response?.petTheme || "cream";
+    petScale = Number(response?.petScale) || 1.25;
+    petVisible = response?.petVisible !== false;
     latestPetState = response?.petState || null;
     setPageZoom(response?.zoomFactor);
     ensurePet();

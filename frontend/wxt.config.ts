@@ -23,7 +23,7 @@ export default defineConfig({
     content_scripts: [
       {
         matches: ["http://*/*", "https://*/*"],
-        js: ["pet-state.js", "pet-host.js", "content.js"],
+        js: ["pet-state.js", "pet-behavior.js", "pet-host.js", "content.js"],
         run_at: "document_idle",
       },
     ],

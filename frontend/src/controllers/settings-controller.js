@@ -5,6 +5,8 @@ const defaults = {
   outputDirectory: "",
   backgroundExecution: false,
   petTheme: "cream",
+  petScale: 1.25,
+  petVisible: true,
   pairingToken: "",
   apiKeyConfigured: false,
   apiKeyMask: "",
@@ -12,7 +14,16 @@ const defaults = {
   modelsBaseUrl: "",
 };
 
-const formKeys = ["backendUrl", "baseUrl", "model", "outputDirectory", "backgroundExecution", "petTheme"];
+const formKeys = [
+  "backendUrl",
+  "baseUrl",
+  "model",
+  "outputDirectory",
+  "backgroundExecution",
+  "petTheme",
+  "petScale",
+  "petVisible",
+];
 const form = document.getElementById("settings-form");
 const pairingField = document.getElementById("pairing-field");
 const pairingCodeInput = document.getElementById("pairingCode");
@@ -25,6 +36,9 @@ const modelStatus = document.getElementById("model-status");
 const credentialState = document.getElementById("credential-state");
 const credentialStateText = document.getElementById("credential-state-text");
 const statusNode = document.getElementById("status");
+const petScaleInput = document.getElementById("petScale");
+const petScaleOutput = document.getElementById("pet-scale-output");
+let savedFormSnapshot = null;
 
 function backendEndpoint(backendUrl, path) {
   return `${String(backendUrl || "").replace(/\/$/, "")}${path}`;
@@ -53,6 +67,40 @@ function readFormValue(key) {
 function setModelStatus(message, state = "") {
   modelStatus.textContent = message;
   modelStatus.dataset.state = state;
+}
+
+function renderPetScale(value = petScaleInput.value) {
+  const scale = Math.min(1.75, Math.max(0.75, Number(value) || 1.25));
+  petScaleOutput.value = `${Math.round(scale * 100)}%`;
+}
+
+function serializeFormSnapshot(settings, pairingCode, apiKey) {
+  return JSON.stringify({
+    settings,
+    pairingCode,
+    apiKey,
+  });
+}
+
+function currentFormSnapshot() {
+  return serializeFormSnapshot(
+    Object.fromEntries(formKeys.map((key) => [key, readFormValue(key)])),
+    pairingCodeInput.value.trim(),
+    apiKeyInput.value.trim(),
+  );
+}
+
+function hasUnsavedChanges() {
+  return savedFormSnapshot !== null && currentFormSnapshot() !== savedFormSnapshot;
+}
+
+function updateUnsavedState() {
+  form.dataset.unsaved = String(hasUnsavedChanges());
+}
+
+function markSettingsSaved(snapshot = currentFormSnapshot()) {
+  savedFormSnapshot = snapshot;
+  updateUnsavedState();
 }
 
 function renderModelOptions(models, selectedModel) {
@@ -152,13 +200,25 @@ async function load() {
     if (key === "model") continue;
     writeFormValue(key, values[key]);
   }
+  renderPetScale(values.petScale);
   const cachedModels = values.modelsBaseUrl === values.baseUrl ? values.availableModels : [];
   renderModelOptions(cachedModels, values.model);
   if (cachedModels.length) setModelStatus(`已缓存 ${cachedModels.length} 个模型，可重新获取。`);
   renderSecurityState(values, "loading");
   values = await refreshSecurityStatus(values);
   renderSecurityState(values);
+  markSettingsSaved();
 }
+
+petScaleInput.addEventListener("input", () => renderPetScale());
+form.addEventListener("input", updateUnsavedState);
+form.addEventListener("change", updateUnsavedState);
+
+window.addEventListener("beforeunload", (event) => {
+  if (!hasUnsavedChanges()) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
 
 fetchModelsButton.addEventListener("click", async () => {
   const values = await chrome.storage.local.get(defaults);
@@ -204,6 +264,7 @@ form.addEventListener("submit", async (event) => {
   saveButton.disabled = true;
   try {
     const formValues = Object.fromEntries(formKeys.map((key) => [key, readFormValue(key)]));
+    const savedValuesSnapshot = serializeFormSnapshot(formValues, "", "");
     await chrome.storage.local.set(formValues);
     let values = { ...(await chrome.storage.local.get(defaults)), ...formValues };
 
@@ -230,6 +291,7 @@ form.addEventListener("submit", async (event) => {
       statusNode.textContent = values.apiKeyConfigured
         ? "配对完成，已连接后端凭据"
         : "配对完成，请填写 API Key";
+      markSettingsSaved(savedValuesSnapshot);
       return;
     }
 
@@ -243,6 +305,7 @@ form.addEventListener("submit", async (event) => {
     values = await persistSecurityStatus(values, securityStatus);
     apiKeyInput.value = "";
     renderSecurityState(values);
+    markSettingsSaved(savedValuesSnapshot);
     statusNode.textContent = values.apiKeyConfigured ? "已安全保存" : "已完成配对，请输入 API Key";
     setTimeout(() => { statusNode.textContent = ""; }, 2200);
   } catch (error) {

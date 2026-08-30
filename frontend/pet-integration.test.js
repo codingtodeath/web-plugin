@@ -51,7 +51,10 @@ test("pet uses a shell-free mechanical SVG face with high-refresh motion", () =>
 });
 
 test("pet scripts load before content and stylesheet is web-accessible", () => {
-  assert.match(config, /js:\s*\["pet-state\.js", "pet-host\.js", "content\.js"\]/);
+  assert.match(
+    config,
+    /js:\s*\["pet-state\.js", "pet-behavior\.js", "pet-host\.js", "content\.js"\]/,
+  );
   assert.match(config, /"pet-host\.css"/);
 });
 
@@ -88,7 +91,7 @@ test("agent expressions use an independent affect channel", () => {
   assert.match(background, /executePageAction\(currentTabId, executionAction/);
   assert.match(background, /type: "PET_PLAY_EXPRESSION"/);
   assert.match(background, /\.filter\(\(action\) => !isPetExpressionAction\(action\)\)/);
-  assert.match(background, /const delivery = playPetCue\(windowId, normalized, tabId\)/);
+  assert.match(background, /const delivery = playPetCue\(windowId, normalized, tabId,/);
   assert.match(background, /await waitForPetExpression\(normalized\.duration_ms, signal\)/);
   assert.equal(
     (background.match(/await executeExplicitDecisionPetCues\(/g) || []).length,
@@ -96,11 +99,17 @@ test("agent expressions use an independent affect channel", () => {
     "both non-streaming and streaming action loops should play prelude cues",
   );
   assert.match(background, /petCueCount: Array\.isArray\(decisionMetadata\?\.pet\)/);
+  assert.match(background, /pet_expression_delivery_completed/);
+  assert.match(background, /deliveryRecipients: delivery\.delivered/);
+  assert.match(background, /phase: "action_prelude"/);
+  assert.match(background, /phase: "action_companion"/);
+  assert.match(background, /phase: "answer_sequence"/);
+  assert.match(background, /return \{ attempted: 0, delivered: 0 \}/);
   assert.doesNotMatch(
     background,
     /executePetExpressionAction[\s\S]{0,1800}queuePetBroadcast\(\(\) => sendPetMessageToWindow/,
   );
-  assert.match(background, /void playPetCueForAction\(message\.scopeWindowId, action, currentTabId\)/);
+  assert.match(background, /void playPetCueForAction\(message\.scopeWindowId, action, currentTabId,/);
   assert.match(content, /ensurePet\(\)\?\.playExpression/);
   assert.match(host, /playExpression,/);
 });

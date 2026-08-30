@@ -107,7 +107,10 @@ def test_legacy_pet_action_is_migrated_out_of_browser_actions() -> None:
 def test_pet_cues_are_independent_from_the_five_browser_action_limit() -> None:
     pet = [
         {"expression": expression, "duration_ms": 1000}
-        for expression in ["shy", "wave", "hug", "cat", "cry", "smug", "celebrate"]
+        for expression in [
+            "shy", "wave", "hug", "cat", "cry", "smug", "celebrate",
+            "relieved", "startled", "mischievous", "drowsy", "dizzy", "grateful",
+        ]
     ]
     decision = parse_decision(json.dumps({
         "type": "answer",
@@ -120,6 +123,7 @@ def test_pet_cues_are_independent_from_the_five_browser_action_limit() -> None:
     assert decision.actions == []
     assert [cue.expression for cue in decision.pet] == [
         "shy", "wave", "hug", "cat", "cry", "smug", "celebrate",
+        "relieved", "startled", "mischievous", "drowsy", "dizzy", "grateful",
     ]
 
 
@@ -133,6 +137,18 @@ def test_browser_action_can_carry_a_pet_cue() -> None:
     assert decision.action.name == "type"
     assert decision.action.pet is not None
     assert decision.action.pet.expression == "determined"
+
+
+def test_pet_cue_can_carry_a_short_generated_caption() -> None:
+    decision = parse_decision(
+        '{"type":"answer","page_summary":"已找到结果","reason":"可以回答",'
+        '"highlight":[],"pet":[{"expression":"happy","duration_ms":900,'
+        '"caption":"找到啦","reason":"分享进展"}],"answer":"完成"}'
+    )
+    assert decision.pet[0].caption == "找到啦"
+    for prompt in (SYSTEM_PROMPT, STREAM_SYSTEM_PROMPT):
+        assert "pet.caption" in prompt
+        assert "内置短句随机轮换" in prompt
 
 
 def test_action_decision_can_carry_non_terminal_prelude_pet_cues() -> None:

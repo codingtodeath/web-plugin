@@ -58,9 +58,12 @@
     const actionMode = ["ask", "action", "plan"].includes(value?.actionMode)
       ? value.actionMode
       : "action";
+    const configuredCrossTab = typeof value?.crossTabExecution === "boolean"
+      ? value.crossTabExecution
+      : true;
     return {
       actionMode,
-      crossTabExecution: actionMode !== "ask" && Boolean(value?.crossTabExecution),
+      crossTabExecution: actionMode !== "ask" && configuredCrossTab,
     };
   }
 

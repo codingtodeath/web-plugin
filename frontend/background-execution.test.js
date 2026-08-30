@@ -18,6 +18,7 @@ assert.match(background, /if \(!run\.done\) run\.backgroundExecution = backgroun
 assert.match(background, /onFocusChanged[\s\S]*?WINDOW_ID_NONE[\s\S]*?pauseForActiveTab\(null\)/);
 assert.match(background, /onBoundsChanged[\s\S]*?window\.state !== "minimized"[\s\S]*?pauseRunForActiveTab\(run, null, window\.id\)/);
 assert.match(background, /changeInfo\.discarded === true[\s\S]*?changeInfo\.frozen === true/);
-assert.match(background, /const activateTarget = !run\.backgroundExecution \|\| Boolean\(sourceTab\?\.active\)/);
+assert.match(background, /run\.clickStartedInActiveTab = Boolean\(actionTab\?\.active\)/);
+assert.match(background, /const activateTarget = SuperWebTabHandoff\.shouldFollowOpenedTab/);
 
 console.log("background execution tests passed");

@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { pauseDecision, selectOpenedTab } = require("./tab-handoff.js");
+const { pauseDecision, selectOpenedTab, shouldFollowOpenedTab } = require("./tab-handoff.js");
 
 function testOpenerCandidateDoesNotRequireVisibleUrl() {
   const selected = selectOpenedTab([
@@ -65,10 +65,17 @@ function testUnrelatedTabEventuallyPauses() {
   }), "pause");
 }
 
+function testClickNavigationFollowsOnlyForegroundWork() {
+  assert.equal(shouldFollowOpenedTab({ sourceWasActive: true, targetIsActive: false }), true);
+  assert.equal(shouldFollowOpenedTab({ sourceWasActive: false, targetIsActive: true }), true);
+  assert.equal(shouldFollowOpenedTab({ sourceWasActive: false, targetIsActive: false }), false);
+}
+
 testOpenerCandidateDoesNotRequireVisibleUrl();
 testFallbackUsesSingleVisibleWebTab();
 testNoopenerTargetCanBeClaimedWithoutVisibleUrl();
 testExpectedTargetActivationDefersPause();
 testActivationDuringClickDefersUntilCandidateIsKnown();
 testUnrelatedTabEventuallyPauses();
+testClickNavigationFollowsOnlyForegroundWork();
 console.log("tab handoff tests passed");

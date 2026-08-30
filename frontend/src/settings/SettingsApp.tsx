@@ -130,6 +130,28 @@ function PetAppearanceSection() {
           </label>
         ))}
       </div>
+      <div className="pet-display-controls">
+        <label className="pet-scale-control" htmlFor="petScale">
+          <span>
+            <strong>显示大小</strong>
+            <small>也可以把鼠标移到颜文字上快速放大或缩小。</small>
+          </span>
+          <span className="pet-scale-input">
+            <input id="petScale" type="range" min="0.75" max="1.75" step="0.05" />
+            <output id="pet-scale-output" htmlFor="petScale">125%</output>
+          </span>
+        </label>
+        <label className="toggle-row pet-visibility-control" htmlFor="petVisible">
+          <span className="toggle-copy">
+            <strong>显示颜文字</strong>
+            <small>关闭后可随时回到这里重新显示。</small>
+          </span>
+          <span className="switch-control">
+            <input id="petVisible" type="checkbox" role="switch" defaultChecked />
+            <span className="switch-track" aria-hidden="true" />
+          </span>
+        </label>
+      </div>
     </section>
   );
 }

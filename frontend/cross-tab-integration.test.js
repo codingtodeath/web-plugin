@@ -21,6 +21,12 @@ assert.doesNotMatch(
   /chrome\.tabs\.update/,
   "logical Agent tab switches must not steal browser focus",
 );
+const navigationHandoff = background.match(/async function transferRunToTab[\s\S]*?\n\}/)?.[0] || "";
+assert.match(navigationHandoff, /shouldFollowOpenedTab/);
+assert.match(navigationHandoff, /chrome\.tabs\.update\(newTabId, \{ active: true \}\)/);
+assert.match(navigationHandoff, /moveRegisteredRun\(run, newTabId\)/);
+assert.doesNotMatch(navigationHandoff, /if \(run\.crossTabExecution\)/);
+assert.match(background, /selectOpenedTab\(candidates, sourceTab\.id\)/);
 assert.match(background, /crossTabExecution:\s*Boolean\(task\.crossTabExecution\)/);
 assert.match(background, /run\.scopeWindowId = newWindowId/);
 assert.ok(manifest.permissions.includes("tabs"));

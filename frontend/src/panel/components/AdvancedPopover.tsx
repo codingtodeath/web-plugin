@@ -42,7 +42,7 @@ export function AdvancedPopover() {
             <strong>跨标签页</strong>
             <small>仅限当前浏览器窗口</small>
           </span>
-          <input id="cross-tab-execution" type="checkbox" role="switch" />
+          <input id="cross-tab-execution" type="checkbox" role="switch" defaultChecked />
         </label>
       </section>
     </div>

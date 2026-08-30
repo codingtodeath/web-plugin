@@ -62,7 +62,10 @@ for (const id of [
 assert.match(panel, /panel-controller\.js/);
 assert.match(settings, /settings-controller\.js/);
 assert.match(config, /service_worker:\s*"background\.js"/);
-assert.match(config, /js:\s*\["pet-state\.js", "pet-host\.js", "content\.js"\]/);
+assert.match(
+  config,
+  /js:\s*\["pet-state\.js", "pet-behavior\.js", "pet-host\.js", "content\.js"\]/,
+);
 assert.doesNotMatch(config, /side_panel|notifications|webRequest/);
 
 console.log("React shell compatibility tests passed");

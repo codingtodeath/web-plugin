@@ -54,6 +54,15 @@ def test_context_keeps_full_semantic_conversation() -> None:
     assert context["current_page"]["truncated"] is False
 
 
+def test_cross_tab_execution_defaults_to_enabled() -> None:
+    request = AgentRequest(
+        user_request="继续处理当前任务",
+        page={"url": "https://example.com", "nodes": []},
+        llm={"base_url": "https://api.openai.com/v1", "model": "test-model"},
+    )
+    assert request.cross_tab_execution is True
+
+
 def test_stream_http_error_body_is_read_before_status_error(monkeypatch) -> None:
     real_async_client = httpx.AsyncClient
 

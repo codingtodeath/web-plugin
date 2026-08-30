@@ -92,6 +92,12 @@ def test_pet_expression_requires_a_supported_expression() -> None:
     assert BrowserAction.model_validate(
         {"name": "pet_expression", "expression": "dance"}
     ).expression == "dance"
+    for expression in (
+        "relieved", "startled", "mischievous", "drowsy", "dizzy", "grateful"
+    ):
+        assert BrowserAction.model_validate(
+            {"name": "pet_expression", "expression": expression}
+        ).expression == expression
 
 
 def test_soft_node_limit_never_drops_actionable_refs() -> None:

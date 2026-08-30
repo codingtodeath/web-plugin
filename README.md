@@ -372,6 +372,12 @@ npm test
 - 本地安全方案针对单用户 Windows 原型，不是多租户服务器鉴权方案。
 - 项目尚未发布到扩展商店，也没有自动更新通道。
 
+## 设计与研究文档
+
+- [前端重构计划](docs/frontend-redesign-plan.md)
+- [SVG 桌宠原型设计](docs/svg-pet-prototype-design.md)
+- [桌宠行为研究与第三方许可证说明](docs/PET_BEHAVIOR_RESEARCH_AND_LICENSES.md)
+
 ## 版本与许可
 
 当前为原型版本 `0.1.0`。仓库暂未声明开源许可证；在许可证补充前，默认保留所有权利。

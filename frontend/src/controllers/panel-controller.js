@@ -899,7 +899,9 @@ function actionDescription(action) {
       smug: "得意", confused: "困惑", proud: "骄傲", sparkly: "闪亮",
       laugh: "大笑", nervous: "紧张", celebrate: "庆祝", peek: "探头",
       dance: "跳舞", apologize: "道歉", thinking: "思考",
-      cat: "猫猫", kiss: "亲亲",
+      cat: "猫猫", kiss: "亲亲", relieved: "松了一口气",
+      startled: "吓一跳", mischievous: "调皮", drowsy: "打瞌睡",
+      dizzy: "晕乎乎", grateful: "谢谢你",
     };
     return `机器人做出${labels[action.expression] || "互动"}表情`;
   }
@@ -2654,6 +2656,7 @@ advancedToggle.addEventListener("click", () => {
 for (const input of actionModeInputs) {
   input.addEventListener("change", () => {
     if (selectedActionMode() === "ask") crossTabExecutionInput.checked = false;
+    else if (sharedTaskPreferences.actionMode === "ask") crossTabExecutionInput.checked = true;
     publishTaskPreferences();
   });
 }

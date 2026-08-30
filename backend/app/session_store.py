@@ -114,7 +114,7 @@ class SessionStore:
                     version INTEGER NOT NULL DEFAULT 1,
                     status TEXT NOT NULL,
                     current_step INTEGER NOT NULL DEFAULT 0,
-                    cross_tab_execution INTEGER NOT NULL DEFAULT 0,
+                    cross_tab_execution INTEGER NOT NULL DEFAULT 1,
                     steps_json TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
@@ -158,7 +158,7 @@ class SessionStore:
             }
             if "cross_tab_execution" not in plan_columns:
                 connection.execute(
-                    "ALTER TABLE plans ADD COLUMN cross_tab_execution INTEGER NOT NULL DEFAULT 0"
+                    "ALTER TABLE plans ADD COLUMN cross_tab_execution INTEGER NOT NULL DEFAULT 1"
                 )
             self._recalculate_session_usage(connection)
             self._initialize_usage_totals(connection)
@@ -604,7 +604,7 @@ class SessionStore:
         original_request: str,
         summary: str,
         steps: list[dict[str, Any]],
-        cross_tab_execution: bool = False,
+        cross_tab_execution: bool = True,
     ) -> dict[str, Any]:
         plan_id = str(uuid4())
         now = _utc_now()

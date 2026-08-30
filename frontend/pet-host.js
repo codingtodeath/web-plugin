@@ -1,11 +1,14 @@
 ((root, factory) => {
-  root.SuperWebPetHost = factory(root.SuperWebPetState);
-})(typeof globalThis !== "undefined" ? globalThis : this, (PetState) => {
+  root.SuperWebPetHost = factory(root.SuperWebPetState, root.SuperWebPetBehavior);
+})(typeof globalThis !== "undefined" ? globalThis : this, (PetState, PetBehavior) => {
   const HOST_ID = "superweb-pet-host";
   const WIDTH = 118;
   const HEIGHT = 70;
   const EDGE_GAP = 10;
   const DRAG_THRESHOLD = 5;
+  const DEFAULT_SCALE = 1.25;
+  const MIN_SCALE = 0.75;
+  const MAX_SCALE = 1.75;
   const EXPRESSIONS = new Set([
     "neutral",
     "happy",
@@ -39,6 +42,12 @@
     "thinking",
     "cat",
     "kiss",
+    "relieved",
+    "startled",
+    "mischievous",
+    "drowsy",
+    "dizzy",
+    "grateful",
   ]);
   const THEMES = new Set(["cream", "cotton", "warm-gray"]);
   const STATE_EXPRESSIONS = {
@@ -64,16 +73,38 @@
     expression: "happy",
     observe: "curious",
   };
+  const IDLE_CAPTIONS = [
+    "在呢。",
+    "想看点什么？",
+    "我准备好了。",
+    "一起逛逛吧。",
+    "今天也有精神。",
+    "网页里见。",
+  ];
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
 
   function normalizedPlacement(value) {
+    const legacyXRatio = value?.side === "left" ? 0 : 1;
     return {
-      side: value?.side === "left" ? "left" : "right",
-      yRatio: clamp(Number(value?.yRatio) || 0.72, 0, 1),
+      xRatio: clamp(
+        Number.isFinite(Number(value?.xRatio)) ? Number(value.xRatio) : legacyXRatio,
+        0,
+        1,
+      ),
+      yRatio: clamp(
+        Number.isFinite(Number(value?.yRatio)) ? Number(value.yRatio) : 1,
+        0,
+        1,
+      ),
     };
+  }
+
+  function normalizeScale(value) {
+    const scale = Number(value);
+    return clamp(Number.isFinite(scale) ? scale : DEFAULT_SCALE, MIN_SCALE, MAX_SCALE);
   }
 
   function normalizeExpression(value) {
@@ -132,8 +163,7 @@
     pet.dataset.state = "idle";
     pet.dataset.action = "observe";
     pet.dataset.expression = "neutral";
-    pet.dataset.side = "right";
-    pet.title = "SuperWeb 机器人：点击打开助手，拖动调整位置";
+    pet.title = "SuperWeb 机器人：点击打开助手，拖动可自由放置";
     pet.innerHTML = `
       <div class="pet__caption"><span class="pet__label">随时可以开始</span></div>
       <svg class="pet__figure" viewBox="0 0 112 58" aria-hidden="true" focusable="false">
@@ -153,22 +183,26 @@
             <path class="pet__frame pet__frame--left" d="M14 8 C7 17 7 41 14 50" />
             <path class="pet__frame pet__frame--right" d="M98 8 C105 17 105 41 98 50" />
           </g>
-          <g class="pet__eyes">
-            <g class="pet__eye-cluster pet__eye-cluster--left">
-              <rect class="pet__eye pet__eye--normal" x="18" y="22" width="17" height="5" rx="2.5" />
-              <path class="pet__eye pet__eye--closed" d="M18 25 H35" />
-              <path class="pet__eye pet__eye--happy" d="M18 27 Q26.5 18.5 35 27" />
-              <path class="pet__eye pet__eye--determined" d="M18 22 L35 27" />
-              <circle class="pet__eye pet__eye--wide" cx="26.5" cy="24.5" r="4.6" />
-              <path class="pet__eye pet__eye--heart" d="M26.5 29 C22 25 18.5 22.5 20.5 19.5 C22 17.2 25 18.2 26.5 20.5 C28 18.2 31 17.2 32.5 19.5 C34.5 22.5 31 25 26.5 29 Z" />
-            </g>
-            <g class="pet__eye-cluster pet__eye-cluster--right">
-              <rect class="pet__eye pet__eye--normal" x="77" y="22" width="17" height="5" rx="2.5" />
-              <path class="pet__eye pet__eye--closed" d="M77 25 H94" />
-              <path class="pet__eye pet__eye--happy" d="M77 27 Q85.5 18.5 94 27" />
-              <path class="pet__eye pet__eye--determined" d="M77 27 L94 22" />
-              <circle class="pet__eye pet__eye--wide" cx="85.5" cy="24.5" r="4.6" />
-              <path class="pet__eye pet__eye--heart" d="M85.5 29 C81 25 77.5 22.5 79.5 19.5 C81 17.2 84 18.2 85.5 20.5 C87 18.2 90 17.2 91.5 19.5 C93.5 22.5 90 25 85.5 29 Z" />
+          <g class="pet__gaze">
+            <g class="pet__eyes">
+              <g class="pet__eye-cluster pet__eye-cluster--left">
+                <rect class="pet__eye pet__eye--normal" x="17" y="21.25" width="19" height="6.5" rx="3.25" />
+                <path class="pet__eye pet__eye--closed" d="M17 25 H36" />
+                <path class="pet__eye pet__eye--happy" d="M17 27.5 Q26.5 17.5 36 27.5" />
+                <path class="pet__eye pet__eye--determined" d="M17 21.5 L36 27.5" />
+                <path class="pet__eye pet__eye--cross" d="M20 20 L33 29 M33 20 L20 29" />
+                <circle class="pet__eye pet__eye--wide" cx="26.5" cy="24.5" r="5.2" />
+                <path class="pet__eye pet__eye--heart" d="M26.5 29 C22 25 18.5 22.5 20.5 19.5 C22 17.2 25 18.2 26.5 20.5 C28 18.2 31 17.2 32.5 19.5 C34.5 22.5 31 25 26.5 29 Z" />
+              </g>
+              <g class="pet__eye-cluster pet__eye-cluster--right">
+                <rect class="pet__eye pet__eye--normal" x="76" y="21.25" width="19" height="6.5" rx="3.25" />
+                <path class="pet__eye pet__eye--closed" d="M76 25 H95" />
+                <path class="pet__eye pet__eye--happy" d="M76 27.5 Q85.5 17.5 95 27.5" />
+                <path class="pet__eye pet__eye--determined" d="M76 27.5 L95 21.5" />
+                <path class="pet__eye pet__eye--cross" d="M79 20 L92 29 M92 20 L79 29" />
+                <circle class="pet__eye pet__eye--wide" cx="85.5" cy="24.5" r="5.2" />
+                <path class="pet__eye pet__eye--heart" d="M85.5 29 C81 25 77.5 22.5 79.5 19.5 C81 17.2 84 18.2 85.5 20.5 C87 18.2 90 17.2 91.5 19.5 C93.5 22.5 90 25 85.5 29 Z" />
+              </g>
             </g>
           </g>
           <g class="pet__mouths">
@@ -210,10 +244,10 @@
           </g>
           <g class="pet__hands">
             <g class="pet__hand pet__hand--left">
-              <path d="M13 39 Q7 37 6 31 M7 35 L3 32 M8 32 L5 28 M11 31 L10 27" />
+              <path d="M15 41 Q6 39 4 30 M7 36 L1 32 M8 32 L3 27 M12 31 L9 25" />
             </g>
             <g class="pet__hand pet__hand--right">
-              <path d="M99 39 Q105 37 106 31 M105 35 L109 32 M104 32 L107 28 M101 31 L102 27" />
+              <path d="M97 41 Q106 39 108 30 M105 36 L111 32 M104 32 L109 27 M100 31 L103 25" />
             </g>
           </g>
           <g class="pet__thought-dots">
@@ -245,25 +279,42 @@
             </g>
           </g>
         </g>
-      </svg>`;
+      </svg>
+      <div class="pet__controls" aria-hidden="true">
+        <button class="pet__control" type="button" data-pet-control="smaller" title="缩小颜文字">−</button>
+        <button class="pet__control" type="button" data-pet-control="larger" title="放大颜文字">＋</button>
+        <button class="pet__control pet__control--hide" type="button" data-pet-control="hide" title="隐藏颜文字">×</button>
+      </div>`;
     shadow.append(stylesheet, pet);
     document.documentElement.appendChild(host);
 
     const face = pet.querySelector(".pet__face");
+    const gaze = pet.querySelector(".pet__gaze");
     const eyes = pet.querySelector(".pet__eyes");
     const leftEye = pet.querySelector(".pet__eye-cluster--left");
+    const rightEye = pet.querySelector(".pet__eye-cluster--right");
     const label = pet.querySelector(".pet__label");
     let placement = normalizedPlacement(options.placement);
+    let petScale = normalizeScale(options.scale);
+    let visible = options.visible !== false;
     let pageZoom = clamp(Number(options.pageZoom) || 1, 0.25, 5);
     let semanticState = { state: "idle", action: "observe", epoch: null, revision: 0 };
     let pointer = null;
     let captionTimer = null;
     let transientTimer = null;
     let expressionTimer = null;
+    let blinkTimer = null;
+    let gazeTimer = null;
     let idleGestureTimer = null;
-    let idleGestureCount = 0;
+    let pointerFrame = null;
+    let pendingPointerPoint = null;
     let expressionLockUntil = 0;
     let activeExpressionSource = "";
+    let lastInteractionAt = Date.now();
+    let lastPointerMoveAt = 0;
+    let successStreak = 0;
+    let errorStreak = 0;
+    const recentGestures = [];
     const styleReadyTimer = setTimeout(revealHost, 800);
     let terminalHoldUntil = 0;
     let queuedState = null;
@@ -272,9 +323,12 @@
 
     function positionForPlacement() {
       const viewport = viewportSize(pageZoom);
-      const availableY = Math.max(0, viewport.height - HEIGHT - EDGE_GAP * 2);
+      const scaledWidth = WIDTH * petScale;
+      const scaledHeight = HEIGHT * petScale;
+      const availableX = Math.max(0, viewport.width - scaledWidth - EDGE_GAP * 2);
+      const availableY = Math.max(0, viewport.height - scaledHeight - EDGE_GAP * 2);
       return {
-        left: placement.side === "left" ? EDGE_GAP : viewport.width - WIDTH - EDGE_GAP,
+        left: EDGE_GAP + availableX * placement.xRatio,
         top: EDGE_GAP + availableY * placement.yRatio,
       };
     }
@@ -282,6 +336,13 @@
     function applyPlacement({ animate = false } = {}) {
       if (destroyed) return;
       host.style.zoom = String(1 / pageZoom);
+      host.style.width = `${WIDTH * petScale}px`;
+      host.style.height = `${HEIGHT * petScale}px`;
+      host.style.display = visible ? "block" : "none";
+      host.dataset.captionAlign = placement.xRatio < 0.24
+        ? "start"
+        : placement.xRatio > 0.76 ? "end" : "center";
+      pet.style.zoom = String(petScale);
       const target = positionForPlacement();
       const from = {
         left: Number.parseFloat(host.style.left) || target.left,
@@ -289,7 +350,6 @@
       };
       host.style.left = `${target.left}px`;
       host.style.top = `${target.top}px`;
-      pet.dataset.side = placement.side;
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (animate && !reduced && typeof host.animate === "function") {
         host.animate(
@@ -308,6 +368,10 @@
       captionTimer = setTimeout(() => {
         delete pet.dataset.caption;
       }, duration);
+    }
+
+    function randomIdleCaption() {
+      return IDLE_CAPTIONS[Math.floor(Math.random() * IDLE_CAPTIONS.length)];
     }
 
     function expressionForState(state, action) {
@@ -334,28 +398,52 @@
       });
     }
 
-    function animatePart(element, frames, timing, suffix) {
+    function cancelMicroMotion() {
+      [pet, face, gaze, eyes, leftEye, rightEye].forEach((element) => {
+        element?.getAnimations?.()
+          .filter((animation) => animation.id?.startsWith("superweb-pet-micro"))
+          .forEach((animation) => animation.cancel());
+      });
+    }
+
+    function animatePart(element, frames, timing, suffix, kind = "expression") {
       if (
         inactive
         || matchMedia("(prefers-reduced-motion: reduce)").matches
         || typeof element?.animate !== "function"
       ) return null;
       const animation = element.animate(frames, timing);
-      animation.id = `superweb-pet-expression-${suffix}`;
+      animation.id = `superweb-pet-${kind}-${suffix}`;
       return animation;
     }
 
-    function playExpressionMotion(expression, duration) {
+    function playExpressionMotion(expression, duration, settings = {}) {
+      cancelMicroMotion();
       cancelExpressionMotion();
       if (expression === "blink") {
-        animatePart(eyes, [
-          { transform: "scaleY(1)", offset: 0 },
-          { transform: "scaleY(.72)", offset: .18 },
-          { transform: "scaleY(.08)", offset: .42 },
-          { transform: "scaleY(.08)", offset: .58 },
-          { transform: "scaleY(.66)", offset: .82 },
-          { transform: "scaleY(1)", offset: 1 },
-        ], { duration: Math.min(duration, 240), easing: "linear" }, "blink");
+        const frames = settings.doubleBlink
+          ? [
+            { transform: "scaleY(1)", offset: 0 },
+            { transform: "scaleY(.08)", offset: .18 },
+            { transform: "scaleY(1)", offset: .38 },
+            { transform: "scaleY(1)", offset: .53 },
+            { transform: "scaleY(.08)", offset: .72 },
+            { transform: "scaleY(1)", offset: 1 },
+          ]
+          : [
+            { transform: "scaleY(1)", offset: 0 },
+            { transform: "scaleY(.72)", offset: .18 },
+            { transform: "scaleY(.08)", offset: .42 },
+            { transform: "scaleY(.08)", offset: .58 },
+            { transform: "scaleY(.66)", offset: .82 },
+            { transform: "scaleY(1)", offset: 1 },
+          ];
+        animatePart(
+          eyes,
+          frames,
+          { duration: Math.min(duration, settings.doubleBlink ? 520 : 240), easing: "linear" },
+          settings.doubleBlink ? "double-blink" : "blink",
+        );
         return;
       }
       if (expression === "wink") {
@@ -386,7 +474,7 @@
         ], { duration: Math.min(duration, 980), easing: "ease-in-out" }, "shy");
         return;
       }
-      if (["happy", "excited", "cheer", "laugh", "celebrate", "dance"].includes(expression)) {
+      if (["happy", "excited", "cheer", "laugh", "celebrate", "dance", "grateful", "relieved"].includes(expression)) {
         animatePart(face, [
           { transform: "translateY(0) scale(1)", offset: 0 },
           { transform: "translateY(-1px) scale(1.02,.98)", offset: .16 },
@@ -409,6 +497,31 @@
         ], { duration: Math.min(duration, 680), easing: "linear" }, "nervous");
         return;
       }
+      if (expression === "startled") {
+        animatePart(eyes, [
+          { transform: "scale(1)" },
+          { transform: "scale(1.16,1.45)", offset: .22 },
+          { transform: "scale(1.16,1.45)", offset: .48 },
+          { transform: "scale(1)" },
+        ], { duration: Math.min(duration, 720), easing: "cubic-bezier(.2,.9,.25,1)" }, "startled-eyes");
+        animatePart(face, [
+          { transform: "translateY(0)" },
+          { transform: "translateY(-3px)", offset: .22 },
+          { transform: "translateY(0)" },
+        ], { duration: Math.min(duration, 720), easing: "cubic-bezier(.2,.9,.25,1)" }, "startled-face");
+        return;
+      }
+      if (expression === "dizzy") {
+        animatePart(face, [
+          { transform: "translateX(0) rotate(0)" },
+          { transform: "translateX(-2px) rotate(-2deg)", offset: .2 },
+          { transform: "translateX(2px) rotate(2deg)", offset: .4 },
+          { transform: "translateX(-1.5px) rotate(-1deg)", offset: .6 },
+          { transform: "translateX(1px) rotate(1deg)", offset: .8 },
+          { transform: "translateX(0) rotate(0)" },
+        ], { duration: Math.min(duration, 920), easing: "ease-in-out" }, "dizzy");
+        return;
+      }
       animatePart(face, [
         { transform: "translateY(0)", offset: 0 },
         { transform: "translateY(-1.5px)", offset: .38 },
@@ -417,35 +530,231 @@
       ], { duration: Math.min(duration, 720), easing: "ease-in-out" }, "soft");
     }
 
+    function rememberGesture(name) {
+      recentGestures.push(name);
+      if (recentGestures.length > 4) recentGestures.splice(0, recentGestures.length - 4);
+    }
+
+    function runMicroGesture(name) {
+      if (
+        destroyed
+        || inactive
+        || Date.now() < expressionLockUntil
+        || !PetBehavior?.MICRO_GESTURES?.has(name)
+      ) return false;
+      cancelMicroMotion();
+      rememberGesture(name);
+      const micro = (element, frames, timing, suffix) => (
+        animatePart(element, frames, timing, suffix, "micro")
+      );
+      const blinkFrames = [
+        { transform: "scaleY(1)", offset: 0 },
+        { transform: "scaleY(.08) translateY(1.5px)", offset: .38 },
+        { transform: "scaleY(.08) translateY(1.5px)", offset: .58 },
+        { transform: "scaleY(1)", offset: 1 },
+      ];
+      const direction = {
+        "glance-left": [-2.4, 0],
+        "glance-right": [2.4, 0],
+        "glance-up": [0, -1.45],
+        "glance-down": [0, 1.45],
+      }[name];
+
+      if (name === "blink" || name === "slow-blink") {
+        micro(eyes, blinkFrames, {
+          duration: name === "slow-blink" ? 680 : 230,
+          easing: name === "slow-blink" ? "ease-in-out" : "linear",
+        }, name);
+      } else if (name === "double-blink") {
+        micro(eyes, [
+          { transform: "scaleY(1)", offset: 0 },
+          { transform: "scaleY(.08)", offset: .16 },
+          { transform: "scaleY(1)", offset: .34 },
+          { transform: "scaleY(1)", offset: .52 },
+          { transform: "scaleY(.08)", offset: .7 },
+          { transform: "scaleY(1)", offset: 1 },
+        ], { duration: 520, easing: "linear" }, name);
+      } else if (name === "stagger-blink") {
+        micro(leftEye, blinkFrames, { duration: 360, easing: "linear" }, `${name}-left`);
+        micro(rightEye, blinkFrames, { duration: 360, delay: 105, easing: "linear" }, `${name}-right`);
+      } else if (direction) {
+        const [x, y] = direction;
+        micro(gaze, [
+          { transform: "translate3d(0,0,0)", offset: 0 },
+          { transform: `translate3d(${x}px,${y}px,0)`, offset: .28 },
+          { transform: `translate3d(${x}px,${y}px,0)`, offset: .72 },
+          { transform: "translate3d(0,0,0)", offset: 1 },
+        ], { duration: 1050, easing: "cubic-bezier(.2,.7,.2,1)" }, name);
+      } else if (name === "scan") {
+        micro(gaze, [
+          { transform: "translate3d(0,0,0)", offset: 0 },
+          { transform: "translate3d(-2.5px,-.2px,0)", offset: .22 },
+          { transform: "translate3d(-2.5px,-.2px,0)", offset: .38 },
+          { transform: "translate3d(2.5px,.25px,0)", offset: .62 },
+          { transform: "translate3d(2.5px,.25px,0)", offset: .78 },
+          { transform: "translate3d(0,0,0)", offset: 1 },
+        ], { duration: 1450, easing: "ease-in-out" }, name);
+      } else if (name === "nod") {
+        micro(face, [
+          { transform: "translateY(0) rotate(0)" },
+          { transform: "translateY(1.8px) rotate(.5deg)", offset: .32 },
+          { transform: "translateY(-.6px) rotate(-.3deg)", offset: .58 },
+          { transform: "translateY(0) rotate(0)" },
+        ], { duration: 720, easing: "ease-in-out" }, name);
+      } else if (name === "tilt-left" || name === "tilt-right") {
+        const angle = name === "tilt-left" ? -3.2 : 3.2;
+        micro(face, [
+          { transform: "rotate(0) translateY(0)" },
+          { transform: `rotate(${angle}deg) translateY(-.7px)`, offset: .28 },
+          { transform: `rotate(${angle}deg) translateY(-.7px)`, offset: .72 },
+          { transform: "rotate(0) translateY(0)" },
+        ], { duration: 1250, easing: "ease-in-out" }, name);
+      } else if (name === "breathe") {
+        micro(face, [
+          { transform: "scale(1) translateY(0)" },
+          { transform: "scale(1.018,.975) translateY(.6px)", offset: .5 },
+          { transform: "scale(1) translateY(0)" },
+        ], { duration: 1550, easing: "ease-in-out" }, name);
+      } else if (name === "squish") {
+        micro(pet, [
+          { transform: "scale(1)" },
+          { transform: "scale(1.07,.88)", offset: .28 },
+          { transform: "scale(.97,1.055)", offset: .58 },
+          { transform: "scale(1)" },
+        ], { duration: 390, easing: "cubic-bezier(.2,.9,.25,1.25)" }, name);
+      } else if (name === "peek") {
+        micro(gaze, [
+          { transform: "translateX(0)" },
+          { transform: "translateX(-2.7px)", offset: .3 },
+          { transform: "translateX(-2.7px)", offset: .7 },
+          { transform: "translateX(0)" },
+        ], { duration: 1250, easing: "ease-in-out" }, `${name}-gaze`);
+        micro(face, [
+          { transform: "translateX(0) rotate(0)" },
+          { transform: "translateX(-1px) rotate(-1.8deg)", offset: .3 },
+          { transform: "translateX(-1px) rotate(-1.8deg)", offset: .7 },
+          { transform: "translateX(0) rotate(0)" },
+        ], { duration: 1250, easing: "ease-in-out" }, `${name}-face`);
+      } else if (name === "drowse") {
+        micro(eyes, [
+          { transform: "scaleY(1)" },
+          { transform: "scaleY(.34) translateY(1px)", offset: .35 },
+          { transform: "scaleY(.16) translateY(1.7px)", offset: .68 },
+          { transform: "scaleY(1)" },
+        ], { duration: 1850, easing: "ease-in-out" }, `${name}-eyes`);
+        micro(face, [
+          { transform: "translateY(0) rotate(0)" },
+          { transform: "translateY(1.8px) rotate(1.2deg)", offset: .66 },
+          { transform: "translateY(0) rotate(0)" },
+        ], { duration: 1850, easing: "ease-in-out" }, `${name}-face`);
+      } else if (name === "startle") {
+        micro(eyes, [
+          { transform: "scale(1)" },
+          { transform: "scale(1.16,1.45)", offset: .22 },
+          { transform: "scale(1.16,1.45)", offset: .48 },
+          { transform: "scale(1)" },
+        ], { duration: 720, easing: "cubic-bezier(.2,.9,.25,1)" }, `${name}-eyes`);
+        micro(face, [
+          { transform: "translateY(0)" },
+          { transform: "translateY(-3px)", offset: .22 },
+          { transform: "translateY(0)" },
+        ], { duration: 720, easing: "cubic-bezier(.2,.9,.25,1)" }, `${name}-face`);
+      } else if (name === "sigh" || name === "comfort") {
+        micro(eyes, blinkFrames, { duration: 780, easing: "ease-in-out" }, `${name}-eyes`);
+        micro(face, [
+          { transform: "translateY(0) scale(1)" },
+          { transform: "translateY(1.3px) scale(.985,1.02)", offset: .48 },
+          { transform: "translateY(0) scale(1)" },
+        ], { duration: name === "comfort" ? 1500 : 1250, easing: "ease-in-out" }, `${name}-face`);
+      } else if (name === "proud-bob") {
+        micro(face, [
+          { transform: "translateY(0) rotate(0)" },
+          { transform: "translateY(-2.7px) rotate(-1deg)", offset: .28 },
+          { transform: "translateY(-1px) rotate(1deg)", offset: .52 },
+          { transform: "translateY(-2px) rotate(-.5deg)", offset: .72 },
+          { transform: "translateY(0) rotate(0)" },
+        ], { duration: 1050, easing: "cubic-bezier(.2,.8,.2,1)" }, name);
+      }
+      return true;
+    }
+
+    function clearBehaviorTimers() {
+      clearTimeout(blinkTimer);
+      clearTimeout(gazeTimer);
+      clearTimeout(idleGestureTimer);
+    }
+
+    function behaviorReady() {
+      return !destroyed && !inactive && Date.now() >= expressionLockUntil;
+    }
+
+    function scheduleBlink() {
+      clearTimeout(blinkTimer);
+      if (!behaviorReady()) return;
+      blinkTimer = setTimeout(() => {
+        if (behaviorReady()) {
+          const roll = Math.random();
+          runMicroGesture(roll < 0.3 ? "double-blink" : roll < 0.4 ? "stagger-blink" : "blink");
+        }
+        scheduleBlink();
+      }, PetBehavior?.nextDelay?.("blink") || 3800);
+    }
+
+    function scheduleGaze() {
+      clearTimeout(gazeTimer);
+      if (!behaviorReady()) return;
+      gazeTimer = setTimeout(() => {
+        if (behaviorReady() && Date.now() - lastPointerMoveAt > 3600) {
+          gaze.style.transform = "translate3d(0,0,0)";
+          const directions = ["glance-left", "glance-right", "glance-up", "glance-down"];
+          runMicroGesture(directions[Math.floor(Math.random() * directions.length)]);
+        }
+        scheduleGaze();
+      }, PetBehavior?.nextDelay?.("gaze") || 4200);
+    }
+
     function scheduleIdleGesture() {
       clearTimeout(idleGestureTimer);
-      if (destroyed || inactive || semanticState.state !== "idle" || Date.now() < expressionLockUntil) return;
-      const delay = 2600 + Math.round(Math.random() * 2800);
+      if (!behaviorReady()) return;
+      const kind = semanticState.state === "idle" ? "idle" : "active";
+      const delay = PetBehavior?.nextDelay?.(kind) || (kind === "idle" ? 9200 : 6800);
       idleGestureTimer = setTimeout(() => {
-        if (destroyed || inactive || semanticState.state !== "idle") return;
-        idleGestureCount += 1;
-        const specials = [
-          "wink", "shy", "curious", "happy", "wave",
-          "cat", "sparkly", "peek", "smug", "dance",
-        ];
-        const expression = idleGestureCount % 3 === 0
-          ? specials[Math.floor(Math.random() * specials.length)]
-          : "blink";
-        const duration = expression === "blink" ? 220 : 950 + Math.round(Math.random() * 650);
-        playExpression(expression, { duration, source: "idle" });
+        if (!behaviorReady()) return;
+        const gesture = semanticState.state === "idle"
+          ? PetBehavior?.pickIdleGesture?.({
+            idleMs: Date.now() - lastInteractionAt,
+            successStreak,
+            errorStreak,
+            recent: recentGestures,
+          })
+          : PetBehavior?.pickStateGesture?.(semanticState.state, semanticState.action);
+        runMicroGesture(gesture || "breathe");
+        if (semanticState.state === "idle" && Math.random() < 0.2) {
+          label.textContent = randomIdleCaption();
+          showCaption(1250);
+        }
+        scheduleIdleGesture();
       }, delay);
+    }
+
+    function scheduleBehavior() {
+      clearBehaviorTimers();
+      if (!behaviorReady()) return;
+      scheduleBlink();
+      scheduleGaze();
+      scheduleIdleGesture();
     }
 
     function playExpression(expression, settings = {}) {
       const normalized = normalizeExpression(expression);
       const duration = clamp(Number(settings.duration) || 1200, 180, 5000);
       clearTimeout(expressionTimer);
-      clearTimeout(idleGestureTimer);
+      clearBehaviorTimers();
       activeExpressionSource = String(settings.source || "interaction");
       expressionLockUntil = Date.now() + duration;
       if (settings.label) label.textContent = String(settings.label).slice(0, 40);
       applyExpression(normalized);
-      playExpressionMotion(normalized, duration);
+      playExpressionMotion(normalized, duration, settings);
       if (settings.announce !== false) showCaption(Math.min(duration + 500, 2600));
       expressionTimer = setTimeout(() => {
         expressionLockUntil = 0;
@@ -457,7 +766,7 @@
           semanticState.message,
         );
         applyExpression(baseExpression());
-        scheduleIdleGesture();
+        scheduleBehavior();
       }, duration);
       return true;
     }
@@ -466,6 +775,7 @@
       clearTimeout(expressionTimer);
       expressionLockUntil = 0;
       activeExpressionSource = "";
+      cancelMicroMotion();
       cancelExpressionMotion();
       applyExpression(baseExpression());
     }
@@ -508,6 +818,7 @@
       const changed = pet.dataset.state !== state || pet.dataset.action !== action;
       pet.dataset.state = state;
       pet.dataset.action = action;
+      if (state !== "idle") gaze.style.transform = "translate3d(0,0,0)";
       pet.querySelector(".pet__label").textContent = PetState.stateLabel(state, action, next?.message);
       if (["error", "waiting_user", "paused", "success", "sleeping"].includes(state)) {
         clearExpressionOverride();
@@ -516,7 +827,7 @@
       }
       if (changed) playTransition(state);
       if (announce && changed) showCaption(["error", "waiting_user", "paused"].includes(state) ? 4200 : 1700);
-      scheduleIdleGesture();
+      scheduleBehavior();
     }
 
     function setState(next = {}) {
@@ -527,6 +838,16 @@
         return true;
       }
       clearTimeout(transientTimer);
+      if (incomingState !== semanticState.state) {
+        lastInteractionAt = Date.now();
+        if (incomingState === "success") {
+          successStreak += 1;
+          errorStreak = 0;
+        } else if (incomingState === "error") {
+          errorStreak += 1;
+          successStreak = 0;
+        }
+      }
       semanticState = {
         state: incomingState,
         action: PetState.normalizeAction(next.action),
@@ -559,8 +880,12 @@
     function setInactive(value) {
       inactive = Boolean(value);
       host.dataset.inactive = String(inactive);
-      if (inactive) clearTimeout(idleGestureTimer);
-      else scheduleIdleGesture();
+      if (inactive) {
+        clearBehaviorTimers();
+        cancelMicroMotion();
+      } else {
+        scheduleBehavior();
+      }
     }
 
     function setCaptureVisible(visible) {
@@ -576,6 +901,16 @@
       applyPlacement(settings);
     }
 
+    function setScale(value, settings = {}) {
+      petScale = normalizeScale(value);
+      applyPlacement(settings);
+    }
+
+    function setVisible(value) {
+      visible = value !== false;
+      applyPlacement();
+    }
+
     function setPageZoom(value) {
       pageZoom = clamp(Number(value) || 1, 0.25, 5);
       applyPlacement();
@@ -587,6 +922,7 @@
 
     function onPointerDown(event) {
       if (event.button !== 0) return;
+      if (event.target.closest?.(".pet__controls")) return;
       pointer = {
         id: event.pointerId,
         startX: event.clientX,
@@ -595,6 +931,8 @@
         hostTop: Number.parseFloat(host.style.top) || 0,
         dragged: false,
       };
+      lastInteractionAt = Date.now();
+      runMicroGesture("squish");
       pet.setPointerCapture?.(event.pointerId);
       event.preventDefault();
       event.stopPropagation();
@@ -608,8 +946,12 @@
       pointer.dragged = true;
       pet.dataset.dragging = "true";
       const viewport = viewportSize(pageZoom);
-      host.style.left = `${clamp(pointer.hostLeft + dx, 0, viewport.width - WIDTH)}px`;
-      host.style.top = `${clamp(pointer.hostTop + dy, 0, viewport.height - HEIGHT)}px`;
+      const scaledWidth = WIDTH * petScale;
+      const scaledHeight = HEIGHT * petScale;
+      const maxLeft = Math.max(EDGE_GAP, viewport.width - scaledWidth - EDGE_GAP);
+      const maxTop = Math.max(EDGE_GAP, viewport.height - scaledHeight - EDGE_GAP);
+      host.style.left = `${clamp(pointer.hostLeft + dx, EDGE_GAP, maxLeft)}px`;
+      host.style.top = `${clamp(pointer.hostTop + dy, EDGE_GAP, maxTop)}px`;
       event.preventDefault();
       event.stopPropagation();
     }
@@ -624,16 +966,17 @@
         const viewport = viewportSize(pageZoom);
         const left = Number.parseFloat(host.style.left) || 0;
         const top = Number.parseFloat(host.style.top) || 0;
-        const availableY = Math.max(1, viewport.height - HEIGHT - EDGE_GAP * 2);
+        const availableX = Math.max(1, viewport.width - WIDTH * petScale - EDGE_GAP * 2);
+        const availableY = Math.max(1, viewport.height - HEIGHT * petScale - EDGE_GAP * 2);
         placement = normalizedPlacement({
-          side: left + WIDTH / 2 < viewport.width / 2 ? "left" : "right",
+          xRatio: (left - EDGE_GAP) / availableX,
           yRatio: (top - EDGE_GAP) / availableY,
         });
-        applyPlacement({ animate: true });
         options.onPlacementChange?.(placement);
+        label.textContent = "停在这里。";
         showCaption(1100);
       } else {
-        playExpression("wink", { duration: 560, source: "interaction", announce: false });
+        playExpression("wink", { duration: 620, source: "interaction", announce: false });
         options.onActivate?.();
       }
       event.preventDefault();
@@ -642,8 +985,48 @@
 
     function onPointerEnter() {
       if (!pointer && semanticState.state === "idle" && activeExpressionSource !== "agent") {
-        playExpression("curious", { duration: 760, source: "interaction", announce: false });
+        lastInteractionAt = Date.now();
+        label.textContent = randomIdleCaption();
+        runMicroGesture(Math.random() < 0.5 ? "tilt-right" : "peek");
       }
+    }
+
+    function applyPointerGaze() {
+      pointerFrame = null;
+      if (
+        !pendingPointerPoint
+        || pointer
+        || inactive
+        || semanticState.state !== "idle"
+        || Date.now() < expressionLockUntil
+      ) return;
+      const point = pendingPointerPoint;
+      pendingPointerPoint = null;
+      const offset = PetBehavior?.gazeFromPointer?.(pet.getBoundingClientRect(), point);
+      if (!offset) return;
+      gaze.style.transform = `translate3d(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px, 0)`;
+    }
+
+    function onDocumentPointerMove(event) {
+      if (event.pointerType === "touch" || pointer || inactive) return;
+      lastPointerMoveAt = Date.now();
+      pendingPointerPoint = { clientX: event.clientX, clientY: event.clientY };
+      if (pointerFrame == null) pointerFrame = requestAnimationFrame(applyPointerGaze);
+    }
+
+    function onControlClick(event) {
+      const control = event.target.closest?.("[data-pet-control]")?.dataset.petControl;
+      if (!control) return;
+      if (control === "hide") {
+        setVisible(false);
+        options.onVisibilityChange?.(false);
+      } else {
+        const nextScale = normalizeScale(petScale + (control === "larger" ? 0.1 : -0.1));
+        setScale(nextScale);
+        options.onScaleChange?.(nextScale);
+      }
+      event.preventDefault();
+      event.stopPropagation();
     }
 
     function onViewportChange() {
@@ -655,12 +1038,15 @@
       clearTimeout(captionTimer);
       clearTimeout(transientTimer);
       clearTimeout(expressionTimer);
-      clearTimeout(idleGestureTimer);
+      clearBehaviorTimers();
       clearTimeout(styleReadyTimer);
+      if (pointerFrame != null) cancelAnimationFrame(pointerFrame);
       window.removeEventListener("resize", onViewportChange);
       window.visualViewport?.removeEventListener("resize", onViewportChange);
+      document.removeEventListener("pointermove", onDocumentPointerMove);
       host.getAnimations?.().forEach((animation) => animation.cancel());
       pet.getAnimations?.().forEach((animation) => animation.cancel());
+      cancelMicroMotion();
       cancelExpressionMotion();
       host.remove();
     }
@@ -670,6 +1056,8 @@
     pet.addEventListener("pointerup", onPointerUp);
     pet.addEventListener("pointercancel", onPointerUp);
     pet.addEventListener("pointerenter", onPointerEnter);
+    pet.querySelector(".pet__controls")?.addEventListener("click", onControlClick);
+    document.addEventListener("pointermove", onDocumentPointerMove, { passive: true });
     window.addEventListener("resize", onViewportChange);
     window.visualViewport?.addEventListener("resize", onViewportChange);
 
@@ -679,6 +1067,8 @@
       setCaptureVisible,
       setInputPassthrough,
       setPlacement,
+      setScale,
+      setVisible,
       setPageZoom,
       setTheme,
       playExpression,

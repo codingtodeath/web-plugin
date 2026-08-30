@@ -90,6 +90,19 @@ select:focus {
   border-color: var(--sw-line);
 }
 
+.pet-display-controls {
+  border-color: var(--sw-line);
+  background: color-mix(in srgb, var(--sw-surface-muted) 46%, white);
+}
+
+.pet-scale-input input[type="range"] {
+  accent-color: var(--sw-ice-deep);
+}
+
+.pet-scale-input output {
+  color: var(--sw-ice-deep);
+}
+
 .security-setting {
   padding: 19px 0;
 }

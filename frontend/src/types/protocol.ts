@@ -95,12 +95,19 @@ export type PetExpression =
   | "apologize"
   | "thinking"
   | "cat"
-  | "kiss";
+  | "kiss"
+  | "relieved"
+  | "startled"
+  | "mischievous"
+  | "drowsy"
+  | "dizzy"
+  | "grateful";
 
 export interface PetCue {
   expression: PetExpression;
   duration_ms?: number;
   reason?: string | null;
+  caption?: string | null;
 }
 
 export interface PetStateMessage {
